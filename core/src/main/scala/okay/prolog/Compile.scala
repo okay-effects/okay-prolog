@@ -22,6 +22,10 @@ final case class Book(rules: Rules, examples: Vector[Example], refused: Vector[R
     holes.map(k => s"% asked, and answered by nobody here: $k\n").mkString
 
 object Compile:
+  /** a law's own condition as the book says it: what must hold, in words that can be asked, and the book's words */
+  def condition(what: String, words: String): Term = Joined.holds(s"$what [$words]")
+  private val conditioned = """(?s)(.*\S)\s*\[(.*)\]""".r
+
   /** the passages in their order, each proposed and judged, what was refused told back `mends` times */
   def book[R[_]](passages: Vector[Passage], base: Rules = Rules.none, mends: Int = 1)(using In[Read, R]): Book ! R =
     type Got = (Rules, Vector[(Term, String)], Vector[Refused])
@@ -58,7 +62,15 @@ object Compile:
         case Term.Struct("@", Vector(inner, Term.Struct(k @ ("stated" | "example"), Vector(Term.Text(q))))) =>
           Right((inner, k, q))
         case _ => Left("every sentence ends with @ stated(\"the book's words\") or @ example(\"the book's words\")")
-      (inner, kind, quote) = said
+      (whole, kind, quote) = said
+      inner <- whole match
+        case Term.Struct("when", Vector(s, Term.Struct("holds", Vector(Term.Text(conditioned(_, words)))))) =>
+          if kind == "example" then Left("an example has no condition")
+          else if flat(words).length < 8 || !flat(p.text).contains(flat(words)) then
+            Left("the words of its condition are not in the text")
+          else Right(s)
+        case Term.Struct("when", _) => Left("a condition is what must hold, and the passage's words for it")
+        case s => Right(s)
       _ <- check(flat(quote).length >= 8 && flat(p.text).contains(flat(quote)), "the words quoted are not in the text")
       _ <- numeral.findAllIn(inner.toString).filterNot(Set("0", "1", "2")).find(n =>
         !inner.numbers.exists(Term.show(_).startsWith(n)) && !numeral.findAllIn(quote).contains(n))
@@ -71,7 +83,7 @@ object Compile:
             _ <- check(inner.vars.isEmpty, "an example leaves nothing to find: put the book's answer in")
             _ <- check(goals(inner).forall(k => k != Key(":-", 1)), "an example is a goal")
           yield Item.Worked(inner, quote)
-        else Rules.read(Term.of("@", inner, Source(kind, quote, p.book).term)).flatMap(r =>
+        else Rules.read(Term.of("@", whole, Source(kind, quote, p.book).term)).flatMap(r =>
           for
             _ <- check(r.handlers.isEmpty && r.effects.isEmpty && r.meanings.paths.isEmpty && r.same.isEmpty &&
                 r.defaults.isEmpty,
@@ -81,11 +93,24 @@ object Compile:
             _ <- r.clauses.flatMap(c => names(c.head)).find(n => !flat(p.text).contains(n.takeWhile(_ != '_').take(4)
               .toLowerCase)).map(n => s"'$n' is not a word of the text").toLeft(())
             _ <- Joined(r).quantities.map(_._1).flatMap(unnamed).headOption.toLeft(())
+            _ <- r.solvers.values.toVector.flatMap(d => silent(d, quote)).headOption.toLeft(())
             _ <- r.clauses.map(_.key).find(k => base.effects.contains(k)).map(k => s"$k is asked of the world")
               .toLeft(())
           yield Item.Rule(r))
     yield item
 
+  /** a law is read from words that say it: an equality, or two of its quantities named. "K: kinetic energy (J)" says
+   * what a letter is, and no law */
+  private def silent(d: Declared, quote: String): Option[String] = d.solver match
+    case f: Formula =>
+      val said = flat(quote)
+      // a part tells the quantity if no other quantity of the law has it: `energy` tells no kind of energy
+      val parts = f.places.map(_._1.split('_').toSet.filter(_.length > 2))
+      val named = parts.zipWithIndex.count((ps, i) =>
+        (ps -- parts.indices.filter(_ != i).flatMap(parts)).exists(w => said.contains(w.take(5))))
+      Option.when(!said.contains('=') && named < 2)(
+        "the words quoted name one quantity or none: quote those that say the law")
+    case _ => None
   /** a law is of quantities called in words: a unit is no quantity, and a letter means another thing in each book */
   private def unnamed(name: String): Option[String] =
     if units(name.stripSuffix("s")) then Some(s"'$name' is a unit, not a quantity: how a unit is defined is no law")

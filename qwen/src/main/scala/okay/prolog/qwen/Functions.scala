@@ -67,6 +67,9 @@ final case class Predicate(key: Key, about: String, places: Vector[(String, Stri
       s"the book has no name '$n'; it has: ${names.mkString(", ")}" }
     place.orElse(name).toLeft(Term.Struct(key.name, args))
 
+/** what is said to the person: `own`, the model's words and not the program's; `log`, the goals asked and answered */
+final case class Spoken(text: String, log: Vector[String], own: Boolean)
+
 object Functions:
   def value(s: String, place: String): Term =
     val t = s.trim
@@ -130,7 +133,7 @@ object Functions:
   /** A QUESTION ASKED OF A PROGRAM. Where several laws are, it is first read into `find` by a schema: what is asked and
    * what is known, chosen among the quantities. Then the program's own words are the answer, and the model adds none.
    * What the laws do not speak of is left to `converse` */
-  def ask[R[_]](program: Package, question: String)(using In[Llm, R]): (String, Vector[String]) ! R =
+  def ask[R[_]](program: Package, question: String)(using In[Llm, R]): Spoken ! R =
     val names = program.rules.joined.quantities.map(_._1).distinct
     if laws(program.rules).size < 2 then converse(program, question)
     else Exam.read[R](names, question).flatMap(r =>
@@ -144,28 +147,39 @@ object Functions:
             case Vector() => s"The program does not tell the $name: ${a.open.mkString("; ")}"
             case Vector(v) => s"The $name is $v."
             case more => s"The program gives more than one value for the $name: ${more.mkString(", ")}."
-          (text, Vector(s"$goal  =>  ${said(goal, a)}")) })
+          Spoken(text, Vector(s"$goal  =>  ${said(goal, a)}"), false) })
 
   private def laws(rules: Rules): Set[Key] = rules.solvers.filter(_._2.solver.isInstanceOf[Formula]).keySet
 
-  private final case class Done(name: String, arguments: Json, reply: String, goal: String)
+  private final case class Done(name: String, arguments: Json, reply: String, goal: String, told: Boolean)
+  private val word = """[\p{L}\p{N}]+([.,][0-9]+)?""".r
+  /** WHETHER THE PROGRAM SAID IT: something it told is in the answer, and no number is there which neither it nor the
+   * question has. A call that had nothing to do with the answer does not make it the program's */
+  private[qwen] def told(text: String, question: String, replies: Vector[String]): Boolean =
+    def words(s: String) = word.findAllIn(s.toLowerCase.replace('_', ' ')).toSet
+    val (answer, asked, by) = (words(text), words(question), replies.flatMap(words).toSet)
+    replies.nonEmpty && answer.filter(_.head.isDigit).forall(n => by(n) || asked(n)) &&
+      (answer.intersect(by) -- asked).nonEmpty
+
   /** THE MODEL RUNS THE PROGRAM: it writes a call, the program answers, it goes on, `turns` at most. What the program
    * asks of the world on its way, the same model answers: a condition by the question's words */
   def converse[R[_]](program: Package, question: String, turns: Int = 6)(
-      using In[Llm, R]): (String, Vector[String]) ! R =
+      using In[Llm, R]): Spoken ! R =
     val functions = of(program.rules)
     val world: Worlds.Handles[R] = Reader.holds[R](question).orElse(Reader.world[R])
     def msg(role: String, text: String) = Json.obj("role" -> Json.Str(role), "content" -> Json.Str(text))
-    def go(messages: Vector[Json], left: Int, log: Vector[String], sent: Boolean): (String, Vector[String]) ! R =
+    def go(messages: Vector[Json], left: Int, log: Vector[String], sent: Boolean,
+        replies: Vector[String]): Spoken ! R =
       Llm.complete[R](Ask(messages, tools = functions.map(_.json), maxTokens = 300,
         sampling = Sampling(temperature = Some(0.0)))).flatMap { f =>
         // its own words are no answer of the program: once it is sent back
         if f.reply.toolCalls.isEmpty && log.isEmpty && !sent then
           val back = "You have not asked the functions. Call the one that fits; if none does, say so."
           go(messages :+ msg("assistant", f.reply.content) :+ msg("user", back), left, log,
-            true)
+            true, replies)
         else if f.reply.toolCalls.isEmpty || left == 0 then
-          pure[(String, Vector[String]), R]((f.reply.content.trim, log))
+          val text = f.reply.content.trim
+          pure[Spoken, R](Spoken(text, log, !told(text, question, replies)))
         else
           val asked = f.reply.toolCalls.toVector.foldLeft(pure[Vector[Done], R](Vector.empty))((acc, c) =>
             acc.flatMap(all => {
@@ -173,16 +187,17 @@ object Functions:
               val tried = functions.filter(_.key.name == c.name).map(_.goal(c.arguments))
               tried.find(_.isRight).orElse(tried.headOption).getOrElse(Left(s"no function ${c.name}"))
             } match
-              case Left(why) => pure(all :+ Done(c.name, c.arguments, why, c.name))
+              case Left(why) => pure(all :+ Done(c.name, c.arguments, why, c.name, false))
               case Right(g) => program.ask[R](g)(world).map(a =>
-                all :+ Done(c.name, c.arguments, said(g, a), g.toString))))
+                all :+ Done(c.name, c.arguments, said(g, a), g.toString,
+                  a.verdict != Verdict.Unknown))))
           asked.flatMap { done =>
             val calls = Json.obj("role" -> Json.Str("assistant"), "content" -> Json.Str(f.reply.content),
               "tool_calls" -> Json.Arr(done.zipWithIndex.map((d, i) => Json.obj(
                 "id" -> Json.Str(s"call_${log.size + i}"), "type" -> Json.Str("function"), "function" -> Json.obj(
                   "name" -> Json.Str(d.name), "arguments" -> d.arguments)))))
-            val replies = done.zipWithIndex.map((d, i) => Json.obj("role" -> Json.Str("tool"),
+            val back = done.zipWithIndex.map((d, i) => Json.obj("role" -> Json.Str("tool"),
               "tool_call_id" -> Json.Str(s"call_${log.size + i}"), "content" -> Json.Str(d.reply)))
-            go((messages :+ calls) ++ replies, left - 1, log ++ done.map(d => s"${d.goal}  =>  ${d.reply}"),
-              sent) } }
-    go(Vector(msg("system", rule), msg("user", question)), turns, Vector.empty, false)
+            go((messages :+ calls) ++ back, left - 1, log ++ done.map(d => s"${d.goal}  =>  ${d.reply}"),
+              sent, replies ++ done.filter(_.told).map(_.reply)) } }
+    go(Vector(msg("system", rule), msg("user", question)), turns, Vector.empty, false, Vector.empty)

@@ -58,6 +58,27 @@ class CompileSuite extends munit.FunSuite:
     assertEquals(own.rules.clauses.head.from.get.kind, "stated")
   }
 
+  test("a law keeps the condition the book gives it, and only the book's words are taken for one") {
+    val law = """:- solver(speed(speed:"m/s", way:"m", time:"s"), formula("speed = way / time")) when """
+    val by = """ @ stated("The speed is the way divided by the time")."""
+    val good = law + Compile.condition("the load is light", "its load is light") + by
+    val b = compiled(Vector(good))
+    assertEquals(b.refused, Vector.empty)
+    assertEquals(b.rules.solvers.values.flatMap(_.when).toVector,
+      Vector(Joined.holds("the load is light [its load is light]")))
+    // the law's own condition is not put aside for the general one
+    assertEquals(Joined.ready(b.rules).solvers.values.flatMap(_.when).size, 1)
+    for bad <- Vector(Compile.condition("the load is light", "the load is heavy").toString, "true") do
+      assertEquals(compiled(Vector(law + bad + by), Vector(law + bad + by)).rules.solvers.size, 0, bad)
+  }
+
+  test("a law is not read from words that say no law") {
+    val law = """:- solver(speed(speed:"m/s", way:"m", time:"s"), formula("speed = way / time")) @ stated(""""
+    def kept(quote: String) = compiled(Vector(law + quote + "\")."), Vector(law + quote + "\").")).rules.solvers.size
+    assertEquals(kept("has a speed of 5 m/s"), 0)
+    assertEquals(kept("The speed is the way divided"), 1)
+  }
+
   test("an example that does not follow is told") {
     val b = compiled(good.updated(0, good(0).replace("way / time", "2 * way / time")))
     assertEquals(b.examples.filterNot(_.holds).map(_.why), Vector("it does not follow"))

@@ -48,9 +48,9 @@ object Main:
     case Vector("exam", a, b, joined, questions) => exam(rules(a), rules(b), rules(joined), questions)
     case Vector("pack", program, out) => pack(rules(program), out)
     case Vector("ask", dir, question) =>
-      val (answer, log) = run(Llm.on(model)(Functions.ask[Llm](loaded(dir), question)))
-      log.foreach(l => println(s"  $l"))
-      println(if log.isEmpty then s"(the model's own words, the program was not asked) $answer" else answer)
+      val said = run(Llm.on(model)(Functions.ask[Llm](loaded(dir), question)))
+      said.log.foreach(l => println(s"  $l"))
+      println(if said.own then s"(the model's own words, not the program's) ${said.text}" else said.text)
     case Vector("goal", dir, goal) =>
       Parse.term(goal).fold(println, { g =>
         val a = loaded(dir).answer(g)

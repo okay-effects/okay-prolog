@@ -16,8 +16,15 @@ object Reader:
       |{"quote":"Density is mass divided by volume","kind":"formula","sentence":"density = mass / volume",
       |"values":[{"name":"density","unit":"kg/m^3"},{"name":"mass","unit":"kg"},{"name":"volume","unit":"m^3"}]},
       |{"quote":"6 kg in 3 cubic metres have a density of 2 kg/m3","kind":"example",
-      |"sentence":"density(2[kg/m^3], 6[kg], 3[m^3])","values":[]}]
+      |"sentence":"density(2[kg/m^3], 6[kg], 3[m^3])","values":[]},
+      |{"quote":"the way is the speed times the time","kind":"formula","sentence":"way = speed * time",
+      |"values":[{"name":"way","unit":"m"},{"name":"speed","unit":"m/s"},{"name":"time","unit":"s"}],
+      |"only_if":{"condition":"the speed does not change","words":"If the speed does not change"}}]
       |
+      |- `only_if`: a sentence often holds only in a case the passage names, in the same sentence or before it ("in this
+      |  case", "for such forces", "if it is constant"). Then `condition` says the case in full, plain words that can
+      |  be asked of any situation, and `words` are the passage's own words that name it, letter for letter. Leave
+      |  `only_if` out where the passage names no case.
       |- Names are lowercase English words of the passage, joined by _. Variables begin with a capital letter.
       |- Every variable of a rule's head is also in its body. A body is goals joined by commas; `not goal` denies.
       |- An equality between quantities is a formula, never a rule, also when it is said in words ("the work is the
@@ -55,7 +62,9 @@ object Reader:
     "\"kind\":{\"enum\":[\"fact\",\"rule\",\"formula\",\"example\"]},\"sentence\":{\"type\":\"string\"}," +
     "\"values\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}," +
     s"\"unit\":{\"enum\":[${units.map(u => s"\"$u\"").mkString(",")}]}},\"required\":[\"name\",\"unit\"]," +
-    "\"additionalProperties\":false}}}," +
+    "\"additionalProperties\":false}}," +
+    "\"only_if\":{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\"}," +
+    "\"words\":{\"type\":\"string\"}},\"required\":[\"condition\",\"words\"],\"additionalProperties\":false}}," +
     "\"required\":[\"quote\",\"kind\",\"sentence\",\"values\"],\"additionalProperties\":false}}"
 
   /** the end less the beginning is a change, one quantity under one name however the book writes it */
@@ -90,7 +99,11 @@ object Reader:
       val values = given_
       val places = values.map((n, u) => s"${name(n)}:${Term.text(u)}").mkString(", ")
       s":- solver(${name(law.takeWhile(_ != '='))}($places), formula(${Term.text(law)}))"
-    s"$text @ ${if kind == "example" then kind else "stated"}(${Term.text(j("quote").string)})."
+    // the condition and the book's words for it, which the judge looks for in the text
+    val only = scala.util.Try(j("only_if")).toOption.collect { case o: Json.Obj => o }
+      .map(o => Compile.condition(o("condition").string.trim.stripSuffix("."), o("words").string.trim))
+      .fold("")(c => s" when $c")
+    s"$text$only @ ${if kind == "example" then kind else "stated"}(${Term.text(j("quote").string)})."
 
   /** the sentences of a reply; one cut off by the limit is lost, and those before it are not */
   def sentences(reply: String): Vector[String] =

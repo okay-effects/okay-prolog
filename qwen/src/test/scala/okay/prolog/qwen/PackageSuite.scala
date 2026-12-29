@@ -86,30 +86,30 @@ class PackageSuite extends munit.FunSuite:
     val call = "<tool_call>\n{\"name\": \"find\", \"arguments\": {\"target\": \"speed\", \"known\": [" +
       "{\"name\": \"force\", \"value\": \"100 N\"}, {\"name\": \"way\", \"value\": \"4 m\"}, " +
       "{\"name\": \"mass\", \"value\": \"50 kg\"}]}}\n</tool_call>"
-    def talk(verdict: String) = run(Llm.fake[Llm, Pure, (String, Vector[String])](t =>
+    def talk(verdict: String) = run(Llm.fake[Llm, Pure, Spoken](t =>
       if t.contains("May it be taken") then s"{\"why\":\"so\",\"answer\":\"$verdict\"}"
       else if t.startsWith("value = ") || t.startsWith("not known") then t.takeWhile(_ != '(') else call)(
       Functions.converse[Llm](p, "How fast is the sled?")))
-    assertEquals(talk("yes")._1, "value = 4 m/s")
-    assert(talk("no")._1.startsWith("not known: speed is not found from"))
+    assertEquals(talk("yes").text, "value = 4 m/s")
+    assert(talk("no").text.startsWith("not known: speed is not found from"))
     // a question is read by a schema, and the program's own words are the answer
-    def asked(reading: String) = run(Llm.fake[Llm, Pure, (String, Vector[String])](t =>
+    def asked(reading: String) = run(Llm.fake[Llm, Pure, Spoken](t =>
       if t.startsWith("Read the question") then reading
       else if t.contains("May it be taken") then "{\"why\":\"so\",\"answer\":\"yes\"}" else "none fits")(
       Functions.ask[Llm](p, "How fast is the sled?")))
     val known = "[{\"name\":\"force\",\"value\":\"100 N\"},{\"name\":\"way\",\"value\":\"4 m\"}," +
       "{\"name\":\"speed\",\"value\":\"0 m/s\"},{\"name\":\"mass\",\"value\":\"50 kg\"}]"
-    assertEquals(asked(s"{\"known\":$known,\"target\":\"speed\"}")._1, "The speed is 4 m/s.")
-    assert(asked("{\"known\":[],\"target\":\"speed\"}")._1.startsWith("The program does not tell the speed"))
-    assertEquals(asked("{\"known\":[],\"target\":\"none\"}"), ("none fits", Vector.empty))
+    assertEquals(asked(s"{\"known\":$known,\"target\":\"speed\"}").text, "The speed is 4 m/s.")
+    assert(asked("{\"known\":[],\"target\":\"speed\"}").text.startsWith("The program does not tell the speed"))
+    assertEquals(asked("{\"known\":[],\"target\":\"none\"}"), Spoken("none fits", Vector.empty, true))
     // answered from its own head, it is sent back to the program, once
-    val own = run(Llm.fake[Llm, Pure, (String, Vector[String])](t =>
+    val own = run(Llm.fake[Llm, Pure, Spoken](t =>
       if t.startsWith("You have not asked") then call else if t.startsWith("value = ") then "4 m/s"
       else if t.contains("May it be taken") then "{\"why\":\"so\",\"answer\":\"yes\"}" else "I guess 5 m/s")(
       Functions.converse[Llm](p, "How fast is the sled?")))
-    assertEquals((own._1, own._2.size), ("4 m/s", 1))
-    assertEquals(run(Llm.fake[Llm, Pure, (String, Vector[String])](_ => "I guess")(
-      Functions.converse[Llm](p, "How fast?"))), ("I guess", Vector.empty))
+    assertEquals((own.text, own.log.size, own.own), ("4 m/s", 1, false))
+    assertEquals(run(Llm.fake[Llm, Pure, Spoken](_ => "I guess")(
+      Functions.converse[Llm](p, "How fast?"))), Spoken("I guess", Vector.empty, true))
     assertEquals(Functions.of(r).map(_.key.name), Vector("find"))
     val find = Functions.of(r).find(_.key.name == "find").get
     import okay.effects.json.Json
@@ -119,9 +119,19 @@ class PackageSuite extends munit.FunSuite:
   test("a model runs the program: its call is answered, and it goes on") {
     val call = "<tool_call>\n{\"name\": \"speed\", \"arguments\": " +
       "{\"way\": \"36 km\", \"time\": \"2 h\"}}\n</tool_call>"
-    val (said, log) = run(Llm.fake[Llm, Pure, (String, Vector[String])](t =>
+    val Spoken(said, log, own) = run(Llm.fake[Llm, Pure, Spoken](t =>
       if t.startsWith("v = ") then s"It is ${t.drop(4)}." else call)(
       Functions.converse[Llm](pack(whales), "How fast?")))
     assertEquals(said, "It is 5 m/s.")
     assertEquals(log, Vector("speed(V, 36000[m], 7200[s])  =>  v = 5 m/s"))
+    assert(!own)
+  }
+
+  test("an answer is the program's only if the program told it, not if a call was made besides") {
+    val yes = Vector("yes (stated: Also common is the calorie)")
+    assert(!Functions.told("It warms by 1000 degrees.", "How much warmer does 1 kg get from 4200 J?", yes))
+    assert(!Functions.told("I do not know.", "How fast?", Vector.empty))
+    assert(Functions.told("Moby breathes air.", "What does Moby breathe?", Vector("arg2 = air")))
+    assert(Functions.told("The speed is 5 m/s.", "How fast?", Vector("v = 5 m/s")))
+    assert(!Functions.told("The speed is 18 km/h.", "How fast?", Vector("v = 5 m/s")))
   }
