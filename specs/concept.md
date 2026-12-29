@@ -135,7 +135,7 @@ config.json         the host; what is weights, what goes to the solver, and why
 - What computes, denies or asks the world stays with the solver; `config.json` says which and why.
 - `names.ids` are written for the rows' training and not read by anything yet.
 
-### 6.4 An addition to the model there is (*built* in okay-mlx, branch `books`, not installed)
+### 6.4 An addition to the model there is (*built* in okay-mlx, installed)
 
 A book is not a model of its own. `<model>+<book>` is any model and what an addition of that name has in one folder,
 `~/.okay-mlx/adapters/<book>/`:

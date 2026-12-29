@@ -14,8 +14,8 @@
 - [x] P8c The joining in the language: `when`, `same`, `default`, `find`; one program, packed whole (concept §2, §9).
 - [x] P8d The reader writes a law's own condition as `when holds("…")`, from the book's words. An answer the program
       did not give is marked so also after a call that did not help. (Done 2026-12-29, concept §10.)
-- [x] P9 A book as an addition to the model there is, `<model>+<book>` (concept §6.4): okay-mlx branch `books`, tried
-      over the live gateway by its trial door (`okay-mlx books 8099`), not installed.
+- [x] P9 A book as an addition to the model there is, `<model>+<book>` (concept §6.4): in okay-mlx master and
+      installed (2026-12-29); its trial door beside a running gateway: `okay-mlx books 8099`.
 - [ ] P9a PLE rows trained on `practice` pairs of the physics program: readings right before and after, on questions-3
       and questions-ru, which are never trained on. Waits for `pairs` in the installed gateway.
 - [ ] P9b Several books at once, `<model>+physics+chemistry`: their programs joined, their rows added.
