@@ -169,10 +169,12 @@ six questions: it shows that the whole path works, and measures nothing about bo
 **The page compiled**, 3 minutes with the gateway busy: one formula and two rules proved by the page's examples, one
 rule and four facts stated, `captain_aboard/1` found as a hole. By a person's look:
 - `ready(X) :- loaded(X), captain_aboard(X)` lost "a *ship* is ready if": no example catches it, it stays `stated`.
-- The pressure formula was lost, and in that run nothing said why: refusals of the first round were forgotten once the
-  second round left a sentence out. They are kept now.
+- The pressure formula was lost: the card called a value `rho`, and the model made up `pascal` for another. Nothing said
+  so, as refusals of the first round were forgotten; they are kept now. With the card mended, the two passages read again
+  gave the formula, proved by the page's example.
 - In the first run the model wrote `fact(wood(oak))`, after the labels of its own card. The labels are gone, and such
   sentences are refused.
+- Most sentences come without their quote at first and are mended in the second round: about half the time goes there.
 
 **The questions**, the model running the package:
 

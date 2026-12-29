@@ -17,14 +17,16 @@ object Reader:
       |% a rule
       |orbits(X, sun) :- planet(X) @ stated("Every planet goes round the sun").
       |% a formula: each of its values with its unit, `value:"unit"`
-      |:- solver(density(rho:"kg/m^3", mass:"kg", volume:"m^3"),
-      |  formula("rho = mass / volume")) @ stated("Density is mass divided by volume").
+      |:- solver(density(density:"kg/m^3", mass:"kg", volume:"m^3"),
+      |  formula("density = mass / volume")) @ stated("Density is mass divided by volume").
       |% an example: a goal, as it would be asked, with the answer in its place
       |density(2[kg/m^3], 6[kg], 3[m^3]) @ example("6 kg in 3 cubic metres have a density of 2 kg/m3").
       |
       |- Names are lowercase English words of the passage, joined by _. Variables begin with a capital letter.
       |- Every variable of a rule's head is also in its body. A body is goals joined by commas; `not goal` denies.
-      |- A formula is written once, as a solver, never as a rule; its values are full words, not letters.
+      |- A formula is written once, as a solver, never as a rule. Its values are full words, not letters or units, and
+      |  the formula uses the same words.
+      |- The full stop comes after the quote, at the very end of the sentence.
       |- A number with a unit is 36[km]. Never compute: the numbers are the passage's.
       |- A worked example, or a conclusion the passage draws from its rules, is an example: the goal with the book's
       |  answer in it, nothing left to find, its quote other words than the rule's.

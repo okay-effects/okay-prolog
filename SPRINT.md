@@ -1,6 +1,8 @@
 # SPRINT
 
 - [x] P1 The concept, the engine with effects and assumptions, bits, the compiler with its judge, the Qwen package.
+- [ ] P1a The reading is slow: 3 to 6 minutes a page on a busy gateway, half of it mending missing quotes. Hold the form
+      by a grammar, so that a sentence cannot end without its quote.
 - [ ] P2 Real vectors: `Meanings.of` over a ready model's vectors for a book's names; how many bits can be trusted,
       measured on pairs apart from those the threshold is chosen on.
 - [ ] P3 okay-teach's reading by code (`Learn`) as a second handler of `Read`; the page's books read as programs.
