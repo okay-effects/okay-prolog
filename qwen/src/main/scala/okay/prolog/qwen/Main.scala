@@ -50,8 +50,15 @@ object Main:
       val made = run(Llm.on(model)(Practice.pairs[Llm](rules(program), count.toInt, seed.toInt, println)))
       Files.writeString(Path.of(out), made.map(_.json).mkString("", "\n", "\n"))
       println(s"% $out: ${made.size} pairs")
-    // how the pairs' questions are read by the model there is: with its additions or without
-    case Vector("reading", pairs) =>
+    // how the pairs' questions are read by the model there is, with its additions or without; and, of a program,
+    // whether it answers the same to what was read: two names of one quantity are no mistake, a value lost is
+    case Vector("reading", pairs, program*) =>
+      val joined = program.headOption.map(rules(_).joined)
+      def known(j: Json) = j("known").list.map(k => k("name").string -> k("value").string).toSet
+      def answers(j: Json) = joined.map(_.ways(j("target").string, known(j).flatMap((n, v) =>
+        okay.calc.Quantity.parse(v).map(n -> _)).toMap, Set.empty, Vector.empty)._1.map(_.value))
+      def same(xs: Vector[okay.calc.Quantity], ys: Vector[okay.calc.Quantity]) =
+        xs.forall(x => ys.exists(Joined.near(x, _))) && ys.forall(y => xs.exists(Joined.near(_, y)))
       val marks = Files.readString(Path.of(pairs)).linesIterator.map(Json.fromText)
         .map(j => j("prompt").string -> j("answer").string).filter(_._1.startsWith("Read the question")).toVector.map {
           (prompt, answer) =>
@@ -59,13 +66,18 @@ object Main:
             val question = prompt.substring(prompt.indexOf("The question: ") + 14)
             val r = run(Llm.on(model)(Exam.read[Llm](names, question)))
             val right = Json.fromText(answer)
-            def known(j: Json) = j("known").list.map(k => k("name").string -> k("value").string).toSet
             val got = Json.fromText(r.json)
             val (t, k) = (right("target") == got("target"), known(right) == known(got))
-            if !t || !k then println(s"$question\n  right $answer\n  read  ${r.json}")
-            (t, k) }
-      println(s"${marks.size} questions: read whole ${marks.count(_ && _)}, what is asked ${marks.count(_._1)}, " +
-        s"what is known ${marks.count(_._2)}")
+            val a = for x <- answers(right); y <- answers(got) yield
+              if same(x, y) then "same" else if y.isEmpty then "none"
+              else if y.exists(v => x.exists(Joined.near(v, _))) then "among" else "other"
+            if !t || !k then println(s"$question\n  right $answer\n  read  ${r.json}" +
+              r.unread.map(u => s"\n  could not be read: $u").mkString + a.map(x => s"\n  answers: $x").mkString)
+            (t, k, a) }
+      println(s"${marks.size} questions: read whole ${marks.count(m => m._1 && m._2)}, what is asked " +
+        s"${marks.count(_._1)}, what is known ${marks.count(_._2)}" + (if joined.isEmpty then "" else
+          Vector("same", "among", "none", "other").map(x => s"$x ${marks.count(_._3.contains(x))}")
+            .mkString("; answers: ", ", ", "")))
     case Vector("pack", program, out) => pack(rules(program), out)
     case Vector("ask", dir, question) =>
       val said = run(Llm.on(model)(Functions.ask[Llm](loaded(dir), question)))

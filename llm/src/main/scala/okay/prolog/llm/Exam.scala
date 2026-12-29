@@ -85,16 +85,30 @@ object Exam:
       Reading(target, told.flatMap((n, v) => value(v).map(n -> _)).toMap,
         told.collect { case (n, v) if value(v).isEmpty => s"$n is '$v'" }) }
 
-  /** a number with its unit as the question's language writes it: `1000 Вт`, `9,8 м/с²` */
+  /** a number with its unit as the question's language writes it: `1000 Вт`, `9,8 м/с²`, `40 kg·s⁻²`, `12 секунд` */
   private[llm] def value(said: String): Option[Quantity] =
-    val latin = letters.replaceAllIn(said, m => units.getOrElse(m.matched, m.matched))
-      .replace("²", "^2").replace("³", "^3").replace('·', '*').replace('⋅', '*').replaceAll("([0-9]),([0-9])", "$1.$2")
+    val latin = raised.replaceAllIn(letters.replaceAllIn(said, m => units.getOrElse(m.matched, m.matched)),
+        m => "^" + m.matched.map(c => "-0123456789"("⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c))))
+      .replace('·', '*').replace('⋅', '*').replace('×', '*').replaceAll("([0-9]),([0-9])", "$1.$2")
     Quantity.parse(said).orElse(Quantity.parse(latin))
-  private val letters = "[Ѐ-ӿ]+".r
+  private val raised = "[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+".r
+  private val letters = "[A-Za-zЀ-ӿ]+".r
   private val units = Map("м" -> "m", "км" -> "km", "см" -> "cm", "мм" -> "mm", "кг" -> "kg", "г" -> "g", "т" -> "t",
     "с" -> "s", "сек" -> "s", "мс" -> "ms", "мин" -> "min", "хв" -> "min", "ч" -> "h", "год" -> "h", "Н" -> "N",
     "кН" -> "kN", "Дж" -> "J", "кДж" -> "kJ", "Вт" -> "W", "кВт" -> "kW", "Па" -> "Pa", "кПа" -> "kPa", "Гц" -> "Hz",
-    "рад" -> "rad", "А" -> "A", "В" -> "V", "Ом" -> "ohm", "Кл" -> "C", "К" -> "K", "моль" -> "mol")
+    "рад" -> "rad", "А" -> "A", "В" -> "V", "Ом" -> "ohm", "Кл" -> "C", "К" -> "K",
+    "моль" -> "mol") ++ spelled
+  /** the units' words, in the forms a number puts them in */
+  private lazy val spelled: Map[String, String] =
+    """m meter meters metre metres метр метра метров метри метрів
+      |s second seconds секунда секунды секунд секунди
+      |min minute minutes минута минуты минут хвилина хвилини хвилин
+      |h hour hours час часа часов година години годин
+      |kg kilogram kilograms килограмм килограмма килограммов кілограм кілограма кілограмів
+      |N newton newtons ньютон ньютона ньютонов ньютони ньютонів
+      |J joule joules джоуль джоуля джоулей джоулі джоулів
+      |W watt watts ватт ватта ват вата ватів
+      |Hz hertz герц герца""".stripMargin.linesIterator.map(_.split(" ")).flatMap(ws => ws.tail.map(_ -> ws.head)).toMap
 
   /** how a question is given to be read */
   def asked(names: Vector[String], question: String): String =

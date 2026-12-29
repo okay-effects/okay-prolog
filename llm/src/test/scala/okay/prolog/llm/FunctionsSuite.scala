@@ -154,8 +154,10 @@ class FunctionsSuite extends munit.FunSuite:
   }
 
   test("a value is read as the question's language writes it; one that cannot be read is said, not lost") {
-    for (a, b) <- Vector("1000 Вт" -> "1000 W", "9,8 м/с²" -> "9.8 m/s^2", "36 км/ч" -> "10 m/s", "200 Н/м" -> "200 N/m",
-        "3 кг·м²" -> "3 kg*m^2", "10 кН" -> "10000 N", "50 J" -> "50 J") do
+    for (a, b) <- Vector("1000 Вт" -> "1000 W", "9,8 м/с²" -> "9.8 m/s^2",
+        "36 км/ч" -> "10 m/s", "200 Н/м" -> "200 N/m",
+        "3 кг·м²" -> "3 kg*m^2", "10 кН" -> "10000 N", "50 J" -> "50 J", "40 kg·s⁻²" -> "40 kg*s^-2",
+        "12 секунд" -> "12 s", "5 joules" -> "5 J", "20 с⁻¹" -> "20 s^-1", "12 Гц" -> "12 Hz") do
       assertEquals(Exam.value(a), okay.calc.Quantity.parse(b), a)
     val reading = "{\"known\":[{\"name\":\"mass\",\"value\":\"5 пудов\"},{\"name\":\"way\",\"value\":\"4 м\"}]," +
       "\"target\":\"work\"}"
