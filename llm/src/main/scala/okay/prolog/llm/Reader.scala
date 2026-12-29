@@ -79,7 +79,7 @@ object Reader:
     (f, vs.distinct)
 
   /** the language's own form is written by code: a model that knows the formula loses it in the brackets */
-  private def sentence(j: Json): String =
+  private def sentence(j: Json, asked: Option[Term] = None): String =
     val said = j("sentence").string.trim.stripSuffix(".")
     val kind = j("kind").string
     val text = if kind != "formula" then said else
@@ -102,16 +102,37 @@ object Reader:
     // the condition and the book's words for it, which the judge looks for in the text
     val only = scala.util.Try(j("only_if")).toOption.collect { case o: Json.Obj => o }
       .map(o => Compile.condition(o("condition").string.trim.stripSuffix("."), o("words").string.trim))
-      .fold("")(c => s" when $c")
+      .orElse(asked).fold("")(c => s" when $c")
     s"$text$only @ ${if kind == "example" then kind else "stated"}(${Term.text(j("quote").string)})."
 
   /** the sentences of a reply; one cut off by the limit is lost, and those before it are not */
-  def sentences(reply: String): Vector[String] =
+  def sentences(reply: String): Vector[String] = items(reply).map(sentence(_))
+  private def items(reply: String): Vector[Json] =
     val from = reply.indexOf('[')
     def read(s: String) = scala.util.Try(Json.fromText(s).list.toVector).toOption
     val whole = if from < 0 then None else read(reply.substring(from)).orElse(
       read(reply.substring(from, reply.lastIndexOf('}') + 1) + "]"))
-    whole.getOrElse(Vector.empty).map(sentence)
+    whole.getOrElse(Vector.empty)
+
+  /** WHERE A LAW HOLDS, ASKED FOR EACH that was read with no condition: the sentence of the passage that names the case
+   * is chosen among its sentences, so its words are the book's. A reader of a page forgets what stood two lines
+   * above */
+  private def case_[R[_]](p: Passage, j: Json)(using In[Llm, R]): Option[Term] ! R =
+    val known = scala.util.Try(j("only_if")).toOption.exists { case _: Json.Obj => true; case _ => false }
+    val lines = p.text.split("(?<=[.!?])\\s+|\\n").map(_.trim).filter(_.length >= 12).toVector
+    if known || j("kind").string != "formula" || lines.isEmpty then pure(None) else
+      val numbered = lines.zipWithIndex.map((l, i) => s"${i + 1}. $l").mkString("\n")
+      val text = s"The passage, its sentences numbered:\n$numbered" +
+        s"\n\nThe law `${j("sentence").string}` was read from \"${j("quote").string}\". Does it hold in " +
+        "every situation where these quantities are, or only in a case one of the sentences names? `line`: the number of that sentence, 0 " +
+        "if it holds always or no sentence names the case. `condition`: the case in full, plain words that can be " +
+        "asked of any situation.\nReply as {\"condition\":\"…\",\"line\":0}."
+      val schema = "{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\"},\"line\":{\"enum\":[" +
+        s"${(0 to lines.size).mkString(",")}]}},\"required\":[\"condition\",\"line\"],\"additionalProperties\":false}"
+      Llm.complete[R](held(say(text, 200), "case", schema)).map(f => scala.util.Try {
+        val r = Json.fromText(f.reply.content)
+        lines.lift(r("line").render.toInt - 1).map(l => Compile.condition(r("condition").string.stripSuffix("."), l))
+      }.toOption.flatten)
 
   def say(text: String, maxTokens: Int): Ask = Ask(Vector(Json.obj("role" -> Json.Str("user"),
     "content" -> Json.Str(text))), maxTokens = maxTokens, sampling = Sampling(temperature = Some(0.0)))
@@ -120,7 +141,8 @@ object Reader:
     handle(p, Handler.general[Read, Rest, A, A](pure)([X] => (op: Read[X], k: X => A ! Rest) => op match
       case Read.Propose(passage, known, refused) =>
         Llm.complete[Rest](held(say(task(passage, known, refused), 4000), "sentences", form)).flatMap(f =>
-            k(sentences(f.reply.content)))))
+          items(f.reply.content).foldLeft(pure[Vector[String], Rest](Vector.empty))((acc, j) => acc.flatMap(all =>
+            case_[Rest](passage, j).map(c => all :+ sentence(j, c)))).flatMap(k))))
 
   /** `holds(Condition)` ASKED OF WHAT A QUESTION TELLS: yes, no, or, when the reply cannot be read, not known */
   def holds[Rest[_]](question: String)(using In[Llm, Rest]): Worlds.Handles[Rest] =

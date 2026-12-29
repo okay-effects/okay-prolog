@@ -72,6 +72,17 @@ class CompileSuite extends munit.FunSuite:
       assertEquals(compiled(Vector(law + bad + by), Vector(law + bad + by)).rules.solvers.size, 0, bad)
   }
 
+  test("a number the words say is in the law") {
+    val p = Passage("p", "Kinetic energy is half of the velocity squared times the mass.")
+    def kept(formula: String) =
+      val s = s":- solver(energy(energy:\"J\", velocity:\"m/s\", mass:\"kg\"), formula(\"energy = $formula\"))" +
+        " @ stated(\"Kinetic energy is half of the velocity squared times the mass\")."
+      run(handle(Compile.book[Read](Vector(p)), Handler.tail[Read, Pure, Book, Book](pure)([X] => (op: Read[X]) =>
+        op match { case Read.Propose(_, _, _) => Vector(s) }))).rules.solvers.size
+    val formulas = Vector("velocity^2 * mass", "velocity^2 * mass / 2", "1/2 * mass * velocity^2")
+    assertEquals(formulas.map(kept), Vector(0, 1, 1))
+  }
+
   test("a law is not read from words that say no law") {
     val law = """:- solver(speed(speed:"m/s", way:"m", time:"s"), formula("speed = way / time")) @ stated(""""
     def kept(quote: String) = compiled(Vector(law + quote + "\")."), Vector(law + quote + "\").")).rules.solvers.size

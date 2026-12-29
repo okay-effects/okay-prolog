@@ -108,8 +108,13 @@ object Compile:
       val parts = f.places.map(_._1.split('_').toSet.filter(_.length > 2))
       val named = parts.zipWithIndex.count((ps, i) =>
         (ps -- parts.indices.filter(_ != i).flatMap(parts)).exists(w => said.contains(w.take(5))))
-      Option.when(!said.contains('=') && named < 2)(
-        "the words quoted name one quantity or none: quote those that say the law")
+      val law = s"${f.left} = ${f.right}"
+      // a number said in words is lost first
+      val lost = Vector("half" -> "2", "twice" -> "2", "double" -> "2", "third" -> "3", "quarter" -> "4").find((w, n) =>
+        s"\\b$w\\b".r.findFirstIn(said).nonEmpty && !s"(?<![0-9^])$n".r.findFirstIn(law).nonEmpty)
+      lost.map((w, _) => s"the words quoted say '$w', and the formula does not").orElse(
+        Option.when(!said.contains('=') && named < 2)(
+          "the words quoted name one quantity or none: quote those that say the law"))
     case _ => None
   /** a law is of quantities called in words: a unit is no quantity, and a letter means another thing in each book */
   private def unnamed(name: String): Option[String] =
