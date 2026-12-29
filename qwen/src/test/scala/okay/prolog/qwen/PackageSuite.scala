@@ -2,7 +2,7 @@ package okay.prolog.qwen
 
 import okay.llm.Llm
 import okay.prolog.*
-import okay.prolog.llm.Reader
+import okay.prolog.llm.{Functions, Spoken}
 import okay.scala3.*
 import java.nio.file.Files
 import scala.util.Random
@@ -15,13 +15,6 @@ class PackageSuite extends munit.FunSuite:
     val dir = Files.createTempDirectory("okay-prolog")
     p.save(dir, "qwen3", None)
     Package.load(dir).fold(w => fail(w), identity)
-
-  test("the end less the beginning is read as a change") {
-    val j = Vector("work", "energy_final", "energy_initial").map(_ -> "J")
-    assertEquals(Reader.changes("work = -1 * (energy_final - energy_initial)", j),
-      ("work = -1 * change_in_energy", Vector("work" -> "J", "change_in_energy" -> "J")))
-    assertEquals(Reader.changes("work = energy_final", j.take(2)), ("work = energy_final", j.take(2)))
-  }
 
   private val whales = """
     :- solver(speed(v:"m/s", way:"m", time:"s"), formula("v = way / time")) @ proved("speed is way by time").
@@ -67,15 +60,7 @@ class PackageSuite extends munit.FunSuite:
     assertEquals(p.ground.outside.keySet, Set(Key("speed", 3), Key("dry", 1), Key("odd", 1)))
   }
 
-  test("a name the book does not have is refused, not denied") {
-    import okay.effects.json.Json
-    val f = Functions.of(rules(whales)).find(_.key.name == "breathes").get
-    def call(who: String) = f.goal(Json.obj("arg1" -> Json.Str(who), "arg2" -> Json.Str("air")))
-    assert(call("a_whale").left.exists(_.contains("no name 'a_whale'")))
-    assertEquals(call("Moby").map(_.toString), Right("breathes(moby, air)"))
-  }
-
-  test("two books joined, packed and read back: a model calls find, and is asked of the condition it stands on") {
+  test("two books joined are the same program, packed and read back") {
     val r = Joined.ready(rules("""
       :- solver(work(work:"J", force:"N", way:"m"), formula("work = force * way")) @ stated("w", "A").
       :- solver(motion(energy:"J", mass:"kg", speed:"m/s"),
@@ -83,55 +68,9 @@ class PackageSuite extends munit.FunSuite:
       :- same(work, energy) @ said("work is energy")."""))
     val p = stored(pack(r.text))
     assertEquals(p.rules, r)
-    val call = "<tool_call>\n{\"name\": \"find\", \"arguments\": {\"target\": \"speed\", \"known\": [" +
-      "{\"name\": \"force\", \"value\": \"100 N\"}, {\"name\": \"way\", \"value\": \"4 m\"}, " +
-      "{\"name\": \"mass\", \"value\": \"50 kg\"}]}}\n</tool_call>"
-    def talk(verdict: String) = run(Llm.fake[Llm, Pure, Spoken](t =>
-      if t.contains("May it be taken") then s"{\"why\":\"so\",\"answer\":\"$verdict\"}"
-      else if t.startsWith("value = ") || t.startsWith("not known") then t.takeWhile(_ != '(') else call)(
-      Functions.converse[Llm](p, "How fast is the sled?")))
-    assertEquals(talk("yes").text, "value = 4 m/s")
-    assert(talk("no").text.startsWith("not known: speed is not found from"))
-    // a question is read by a schema, and the program's own words are the answer
-    def asked(reading: String) = run(Llm.fake[Llm, Pure, Spoken](t =>
-      if t.startsWith("Read the question") then reading
-      else if t.contains("May it be taken") then "{\"why\":\"so\",\"answer\":\"yes\"}" else "none fits")(
-      Functions.ask[Llm](p, "How fast is the sled?")))
-    val known = "[{\"name\":\"force\",\"value\":\"100 N\"},{\"name\":\"way\",\"value\":\"4 m\"}," +
-      "{\"name\":\"speed\",\"value\":\"0 m/s\"},{\"name\":\"mass\",\"value\":\"50 kg\"}]"
-    assertEquals(asked(s"{\"known\":$known,\"target\":\"speed\"}").text, "The speed is 4 m/s.")
-    assert(asked("{\"known\":[],\"target\":\"speed\"}").text.startsWith("The program does not tell the speed"))
-    assertEquals(asked("{\"known\":[],\"target\":\"none\"}"), Spoken("none fits", Vector.empty, true))
-    // answered from its own head, it is sent back to the program, once
-    val own = run(Llm.fake[Llm, Pure, Spoken](t =>
-      if t.startsWith("You have not asked") then call else if t.startsWith("value = ") then "4 m/s"
-      else if t.contains("May it be taken") then "{\"why\":\"so\",\"answer\":\"yes\"}" else "I guess 5 m/s")(
-      Functions.converse[Llm](p, "How fast is the sled?")))
-    assertEquals((own.text, own.log.size, own.own), ("4 m/s", 1, false))
-    assertEquals(run(Llm.fake[Llm, Pure, Spoken](_ => "I guess")(
-      Functions.converse[Llm](p, "How fast?"))), Spoken("I guess", Vector.empty, true))
-    assertEquals(Functions.of(r).map(_.key.name), Vector("find"))
-    val find = Functions.of(r).find(_.key.name == "find").get
-    import okay.effects.json.Json
-    assert(find.goal(Json.fromText("{\"target\":\"height\",\"known\":[]}")).left.exists(_.contains("no law speaks")))
-  }
-
-  test("a model runs the program: its call is answered, and it goes on") {
-    val call = "<tool_call>\n{\"name\": \"speed\", \"arguments\": " +
-      "{\"way\": \"36 km\", \"time\": \"2 h\"}}\n</tool_call>"
-    val Spoken(said, log, own) = run(Llm.fake[Llm, Pure, Spoken](t =>
-      if t.startsWith("v = ") then s"It is ${t.drop(4)}." else call)(
-      Functions.converse[Llm](pack(whales), "How fast?")))
-    assertEquals(said, "It is 5 m/s.")
-    assertEquals(log, Vector("speed(V, 36000[m], 7200[s])  =>  v = 5 m/s"))
-    assert(!own)
-  }
-
-  test("an answer is the program's only if the program told it, not if a call was made besides") {
-    val yes = Vector("yes (stated: Also common is the calorie)")
-    assert(!Functions.told("It warms by 1000 degrees.", "How much warmer does 1 kg get from 4200 J?", yes))
-    assert(!Functions.told("I do not know.", "How fast?", Vector.empty))
-    assert(Functions.told("Moby breathes air.", "What does Moby breathe?", Vector("arg2 = air")))
-    assert(Functions.told("The speed is 5 m/s.", "How fast?", Vector("v = 5 m/s")))
-    assert(!Functions.told("The speed is 18 km/h.", "How fast?", Vector("v = 5 m/s")))
+    val reading = "{\"known\":[{\"name\":\"force\",\"value\":\"100 N\"},{\"name\":\"way\",\"value\":\"4 m\"}," +
+      "{\"name\":\"mass\",\"value\":\"50 kg\"}],\"target\":\"speed\"}"
+    assertEquals(run(Llm.fake[Llm, Pure, Spoken](t => if t.startsWith("Read the question") then reading
+      else "{\"why\":\"so\",\"answer\":\"yes\"}")(Functions.ask[Llm](p, "How fast is the sled?"))).text,
+      "The speed is 4 m/s.")
   }

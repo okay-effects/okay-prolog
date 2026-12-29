@@ -69,8 +69,8 @@ object Reader:
 
   /** the end less the beginning is a change, one quantity under one name however the book writes it */
   def changes(formula: String, values: Vector[(String, String)]): (String, Vector[(String, String)]) =
-    val d = """\(?\b([a-z_]+?)_(final|initial)\s*-\s*\1_(final|initial)\b\)?""".r
-    val f = d.replaceAllIn(formula, m => if m.group(2) == m.group(3) then m.matched
+    val d = """\(?\b([a-z_]+?)_(final|initial)\s*-\s*([a-z_]+?)_(final|initial)\b\)?""".r
+    val f = d.replaceAllIn(formula, m => if m.group(1) != m.group(3) || m.group(2) == m.group(4) then m.matched
       else (if m.group(2) == "final" then "" else "-1 * ") + s"change_in_${m.group(1)}")
     val vs = values.flatMap { (n, u) =>
       if s"\\b$n\\b".r.findFirstIn(f).nonEmpty then Some(n -> u)
@@ -119,14 +119,14 @@ object Reader:
    * above */
   private def case_[R[_]](p: Passage, j: Json)(using In[Llm, R]): Option[Term] ! R =
     val known = scala.util.Try(j("only_if")).toOption.exists { case _: Json.Obj => true; case _ => false }
-    val lines = p.text.split("(?<=[.!?])\\s+|\\n").map(_.trim).filter(_.length >= 12).toVector
+    val lines = p.text.replaceAll("([.!?])\\s+", "$1\n").split("\n").map(_.trim).filter(_.length >= 12).toVector
     if known || j("kind").string != "formula" || lines.isEmpty then pure(None) else
       val numbered = lines.zipWithIndex.map((l, i) => s"${i + 1}. $l").mkString("\n")
       val text = s"The passage, its sentences numbered:\n$numbered" +
         s"\n\nThe law `${j("sentence").string}` was read from \"${j("quote").string}\". Does it hold in " +
-        "every situation where these quantities are, or only in a case one of the sentences names? `line`: the number of that sentence, 0 " +
-        "if it holds always or no sentence names the case. `condition`: the case in full, plain words that can be " +
-        "asked of any situation.\nReply as {\"condition\":\"…\",\"line\":0}."
+        "every situation where these quantities are, or only in a case one of the sentences names? `line`: the " +
+        "number of that sentence, 0 if it holds always or no sentence names the case. `condition`: the case in full, plain " +
+        "words that can be asked of any situation.\nReply as {\"condition\":\"…\",\"line\":0}."
       val schema = "{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\"},\"line\":{\"enum\":[" +
         s"${(0 to lines.size).mkString(",")}]}},\"required\":[\"condition\",\"line\"],\"additionalProperties\":false}"
       Llm.complete[R](held(say(text, 200), "case", schema)).map(f => scala.util.Try {

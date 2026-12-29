@@ -1,10 +1,20 @@
-package okay.prolog.qwen
+package okay.prolog.llm
 
 import okay.effects.json.Json
 import okay.llm.{Ask, Llm, Sampling}
 import okay.prolog.*
-import okay.prolog.llm.Reader
 import okay.scala3.*
+
+/** A PROGRAM TO BE ASKED: its text, and who answers its goals (`qwen.Package` by weights where it can) */
+trait Program:
+  def rules: Rules
+  /** what is asked of the world on the way is answered by `world` */
+  def ask[R[_]](goal: Term)(world: Worlds.Handles[R]): Answers ! R
+object Program:
+  /** answered by the solver alone */
+  def apply(text: Rules): Program = new Program:
+    val rules = text
+    def ask[R[_]](goal: Term)(world: Worlds.Handles[R]) = Solve.ask[R](rules, goal)(Worlds.all[R](world))
 
 /** what a model may call, and the goal its call is */
 trait Function:
@@ -70,6 +80,65 @@ final case class Predicate(key: Key, about: String, places: Vector[(String, Stri
 /** what is said to the person: `own`, the model's words and not the program's; `log`, the goals asked and answered */
 final case class Spoken(text: String, log: Vector[String], own: Boolean)
 
+/** WHAT THE LAWS TOLD, in the program's own words: no word of it is a model's */
+final case class Told(reading: Exam.Reading, answers: Answers):
+  val name: String = reading.target.replace('_', ' ')
+  val values: Vector[String] =
+    answers.ways.map(_.values("Value")).collect { case Term.Num(q) => Functions.shown(q) }.distinct
+  /** the answer alone */
+  def sentence: String = values match
+    case Vector() => s"The program does not tell the $name: ${answers.open.mkString("; ")}"
+    case Vector(v) => s"The $name is $v."
+    case more => s"The program gives more than one value for the $name: ${more.mkString(", ")}."
+
+  /** WHY, for a person: of each value its steps, what was taken to be so, and the book's words */
+  def why(titles: Told.Titles = Told.english): String = answers.ways.map { w =>
+    val value = w.values.get("Value").collect { case Term.Num(q) if values.size > 1 =>
+      s"**$name = ${Functions.shown(q)}**\n\n" }.getOrElse("")
+    def list(title: String, all: Vector[String]) =
+      if all.isEmpty then "" else s"$title\n${all.map("- " + _).mkString("\n")}\n\n"
+    // that a law holds here is said by the law's own words below; other conditions are said as they are
+    val (laws, taken) = w.because.filter(_.kind == "said").map(b => Told.condition(b.what))
+      .partition(_.startsWith("the law "))
+    val rounded = w.because.filter(_.kind == "rounded").map(_.what)
+    val book = w.quotes.filter(q => q.kind == "stated" || q.kind == "proved")
+      .map(q => s"“${q.quote}”${if q.book.isEmpty then "" else s" (${q.book})"}")
+    value + list(titles.steps, w.steps.map(Told.plain)) + list(titles.taken, taken ++ rounded ++
+      Option.when(laws.nonEmpty)(titles.laws)) + list(titles.book, book.distinct)
+  }.mkString.trim
+
+object Told:
+  /** the words around the reasons; the reasons themselves are the program's and the book's, in their language */
+  final case class Titles(steps: String, taken: String, laws: String, book: String)
+  val english: Titles = Titles("Steps:", "Taken to be so:", "the laws below apply to what happens", "The book:")
+  val russian: Titles = Titles("Шаги:", "Принято, что:", "законы ниже действуют в этом случае", "Книга:")
+  val ukrainian: Titles = Titles("Кроки:", "Прийнято, що:", "закони нижче діють у цьому випадку", "Книга:")
+  def titles(question: String): Titles =
+    if question.exists("іїєґІЇЄҐ".contains(_)) then ukrainian
+    else if question.exists(c => c >= 'а' && c <= 'я') then russian else english
+
+  private val holds = "holds\\(\"(.*)\"\\)".r
+  private def condition(what: String) = what match { case holds(c) => c; case other => other }
+  private val unit = "([0-9])\\[([^\\]]*)\\]".r
+  /** `4[m/s]` of the language, as people write it */
+  private def plain(step: String) =
+    unit.replaceAllIn(step, m => s"${m.group(1)} ${java.util.regex.Matcher.quoteReplacement(m.group(2))}")
+
+  /** THE ANSWER IN THE QUESTION'S LANGUAGE, one sentence of the model. It counts only if it has the value found and no
+   * number that neither the value nor the question has; the program's own sentence stands beside it anyway */
+  def inWords[R[_]](told: Told, question: String)(using In[Llm, R]): Option[String] ! R = told.values match
+    case Vector(value) =>
+      val text = s"A question: $question\n\nIts answer was computed: ${told.name} = $value. Tell it to the one who " +
+        "asked in one short sentence, in the language of the question. Keep the number as it is; add nothing."
+      Llm.complete[R](Reader.say(text, 120)).map { f =>
+        val said = f.reply.content.trim
+        def numbers(s: String) = number.findAllIn(s).map(_.replace(',', '.')).toSet
+        val found = numbers(value)
+        Option.when(!said.contains('\n') && found.subsetOf(numbers(said)) &&
+          numbers(said).subsetOf(found ++ numbers(question)))(said) }
+    case _ => pure(None)
+  private val number = "[0-9]+([.,][0-9]+)?".r
+
 object Functions:
   def value(s: String, place: String): Term =
     val t = s.trim
@@ -124,38 +193,38 @@ object Functions:
       case Verdict.No => s"no: $goal does not hold"
       case Verdict.Unknown => s"not known: ${a.open.mkString("; ")}"
       case _ => a.ways.take(20).map(way).mkString("\n")
-  private def shown(q: okay.calc.Quantity) = Term.show(q).replace("[", " ").replace("]", "")
+  private[llm] def shown(q: okay.calc.Quantity) = Term.show(q).replace("[", " ").replace("]", "")
 
   private val rule = "Answer by the functions, which hold what a book says. Never compute or recall yourself: " +
     "call a function, then say its answer in one short sentence, with the unit. If the functions say no or " +
     "not known, or none of them fits, say so."
 
-  /** A QUESTION ASKED OF A PROGRAM. Where several laws are, it is first read into `find` by a schema: what is asked and
-   * what is known, chosen among the quantities. Then the program's own words are the answer, and the model adds none.
-   * What the laws do not speak of is left to `converse` */
-  def ask[R[_]](program: Package, question: String)(using In[Llm, R]): Spoken ! R =
-    val names = program.rules.joined.quantities.map(_._1).distinct
-    if laws(program.rules).size < 2 then converse(program, question)
-    else Exam.read[R](names, question).flatMap(r =>
-      if r.target == "none" then converse(program, question)
-      else
-        val goal = r.goal
-        program.ask[R](goal)(Reader.holds[R](question)).map { a =>
-          val values = a.ways.map(_.values("Value")).collect { case Term.Num(q) => shown(q) }.distinct
-          val name = r.target.replace('_', ' ')
-          val text = values match
-            case Vector() => s"The program does not tell the $name: ${a.open.mkString("; ")}"
-            case Vector(v) => s"The $name is $v."
-            case more => s"The program gives more than one value for the $name: ${more.mkString(", ")}."
-          Spoken(text, Vector(s"$goal  =>  ${said(goal, a)}"), false) })
+  /** A QUESTION ASKED OF A PROGRAM: by its laws; what they do not speak of is left to `converse` */
+  def ask[R[_]](program: Program, question: String)(using In[Llm, R]): Spoken ! R =
+    byLaws[R](program, question).flatMap {
+      case Some(t) => pure(Spoken(t.sentence, Vector(s"${t.reading.goal}  =>  ${said(t.reading.goal, t.answers)}"),
+        false))
+      case None => converse(program, question) }
 
+  /** A QUESTION OF A PROGRAM OF SEVERAL LAWS: first read into `find` by a schema, what is asked and what is known,
+   * chosen among the quantities; then found, its conditions put to the model with the question. None: the program has
+   * no laws to join, or they do not speak of what is asked */
+  def byLaws[R[_]](program: Program, question: String)(using In[Llm, R]): Option[Told] ! R =
+    val names = program.rules.joined.quantities.map(_._1).distinct
+    if !joins(program.rules) then pure(None)
+    else Exam.read[R](names, question).flatMap(r =>
+      if r.target == "none" then pure(None)
+      else program.ask[R](r.goal)(Reader.holds[R](question)).map(a => Some(Told(r, a))))
+
+  /** whether there are laws to join: then `byLaws` reads the question */
+  def joins(rules: Rules): Boolean = laws(rules).size >= 2
   private def laws(rules: Rules): Set[Key] = rules.solvers.filter(_._2.solver.isInstanceOf[Formula]).keySet
 
   private final case class Done(name: String, arguments: Json, reply: String, goal: String, told: Boolean)
   private val word = """[\p{L}\p{N}]+([.,][0-9]+)?""".r
   /** WHETHER THE PROGRAM SAID IT: something it told is in the answer, and no number is there which neither it nor the
    * question has. A call that had nothing to do with the answer does not make it the program's */
-  private[qwen] def told(text: String, question: String, replies: Vector[String]): Boolean =
+  def told(text: String, question: String, replies: Vector[String]): Boolean =
     def words(s: String) = word.findAllIn(s.toLowerCase.replace('_', ' ')).toSet
     val (answer, asked, by) = (words(text), words(question), replies.flatMap(words).toSet)
     replies.nonEmpty && answer.filter(_.head.isDigit).forall(n => by(n) || asked(n)) &&
@@ -163,7 +232,7 @@ object Functions:
 
   /** THE MODEL RUNS THE PROGRAM: it writes a call, the program answers, it goes on, `turns` at most. What the program
    * asks of the world on its way, the same model answers: a condition by the question's words */
-  def converse[R[_]](program: Package, question: String, turns: Int = 6)(
+  def converse[R[_]](program: Program, question: String, turns: Int = 6)(
       using In[Llm, R]): Spoken ! R =
     val functions = of(program.rules)
     val world: Worlds.Handles[R] = Reader.holds[R](question).orElse(Reader.world[R])

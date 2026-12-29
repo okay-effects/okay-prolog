@@ -4,7 +4,7 @@ import okay.effects.json.Json
 import okay.llm.{HttpBackend, Llm}
 import okay.llm.qwen.Tokenizer
 import okay.prolog.*
-import okay.prolog.llm.Reader
+import okay.prolog.llm.{Exam, Functions, Practice, Reader}
 import okay.scala3.*
 import java.nio.file.{Files, Path}
 
@@ -46,6 +46,10 @@ object Main:
       val one = run(Llm.on(model)(Exam.join[Llm](rules(a) ++ rules(b), println)))
       Files.writeString(Path.of(out), one.text)
     case Vector("exam", a, b, joined, questions) => exam(rules(a), rules(b), rules(joined), questions)
+    case Vector("practice", program, count, out) =>
+      val made = run(Llm.on(model)(Practice.pairs[Llm](rules(program), count.toInt, 1, println)))
+      Files.writeString(Path.of(out), made.map(_.json).mkString("", "\n", "\n"))
+      println(s"% $out: ${made.size} pairs")
     case Vector("pack", program, out) => pack(rules(program), out)
     case Vector("ask", dir, question) =>
       val said = run(Llm.on(model)(Functions.ask[Llm](loaded(dir), question)))

@@ -50,7 +50,10 @@ object Compile:
     case Worked(goal: Term, quote: String)
 
   private def flat(s: String) = s.replaceAll("[“”]", "\"").replace('’', '\'').replaceAll("\\s+", " ").trim.toLowerCase
-  private val numeral = """(?<![A-Za-z_#0-9.^])[0-9]+(\.[0-9]+)?""".r
+  /** the numbers written in a text; a digit of a name (`x2`), of a power or of a variable's number is none.
+   * Scala Native's regex looks at nothing behind: the character before is a part of the match */
+  private val digits = "(^|[^A-Za-z_#0-9.^])([0-9]+(\\.[0-9]+)?)".r
+  private def numerals(s: String): Vector[String] = digits.findAllMatchIn(s).map(_.group(2)).toVector
 
   /** WHAT THE TEXT ALLOWS: the words quoted are in it, its numbers are the quote's, its names are the passage's, and a
    * clause says nothing of what its body does not find */
@@ -72,8 +75,8 @@ object Compile:
         case Term.Struct("when", _) => Left("a condition is what must hold, and the passage's words for it")
         case s => Right(s)
       _ <- check(flat(quote).length >= 8 && flat(p.text).contains(flat(quote)), "the words quoted are not in the text")
-      _ <- numeral.findAllIn(inner.toString).filterNot(Set("0", "1", "2")).find(n =>
-        !inner.numbers.exists(Term.show(_).startsWith(n)) && !numeral.findAllIn(quote).contains(n))
+      _ <- numerals(inner.toString).filterNot(Set("0", "1", "2")).find(n =>
+        !inner.numbers.exists(Term.show(_).startsWith(n)) && !numerals(quote).contains(n))
         .map(n => s"the number $n is not in the words quoted").toLeft(())
       _ <- check(inner.numbers.forall(q => Set("0", "1", "2")(Term.show(q)) || numbered(quote, q)),
         "a number, with its unit, is not in the words quoted")
@@ -111,7 +114,7 @@ object Compile:
       val law = s"${f.left} = ${f.right}"
       // a number said in words is lost first
       val lost = Vector("half" -> "2", "twice" -> "2", "double" -> "2", "third" -> "3", "quarter" -> "4").find((w, n) =>
-        s"\\b$w\\b".r.findFirstIn(said).nonEmpty && !s"(?<![0-9^])$n".r.findFirstIn(law).nonEmpty)
+        s"\\b$w\\b".r.findFirstIn(said).nonEmpty && !s"(^|[^0-9^])$n".r.findFirstIn(law).nonEmpty)
       lost.map((w, _) => s"the words quoted say '$w', and the formula does not").orElse(
         Option.when(!said.contains('=') && named < 2)(
           "the words quoted name one quantity or none: quote those that say the law"))

@@ -1,10 +1,9 @@
-package okay.prolog.qwen
+package okay.prolog.llm
 
 import okay.calc.Quantity
 import okay.effects.json.Json
 import okay.llm.Llm
 import okay.prolog.*
-import okay.prolog.llm.Reader
 import okay.scala3.*
 import okay.scala3.std.State
 
@@ -64,6 +63,9 @@ object Exam:
 
   /** a question read: what is asked and what is known, each a choice among the books' quantities */
   final case class Reading(target: String, known: Map[String, Quantity]):
+    /** the reading as `read` is answered */
+    def json: String = Json.obj("known" -> Json.Arr(known.toVector.sortBy(_._1).map((n, q) =>
+      Json.obj("name" -> Json.Str(n), "value" -> Json.Str(Functions.shown(q))))), "target" -> Json.Str(target)).render
     def goal: Term = Term.of("find", Term.atom(target), Term.list(known.toVector.sortBy(_._1).map((n, q) =>
       Term.of("=", Term.atom(n), Term.Num(q)))), Term.Var("Value", 0))
   def read[R[_]](names: Vector[String], question: String)(using In[Llm, R]): Reading ! R =
@@ -73,14 +75,16 @@ object Exam:
       "\"required\":[\"name\",\"value\"]," +
       s"\"additionalProperties\":false}},\"target\":{\"enum\":[$quoted]}},\"required\":[\"known\",\"target\"]," +
       "\"additionalProperties\":false}"
-    val text = "Read the question: the values it gives and the one it asks for. Do not solve it, and do not add " +
-      "values it does not say. `none` is for what is not among the names.\n" +
-      s"The names: ${names.mkString(", ")}\n" +
-      "Reply as {\"known\":[{\"name\":\"…\",\"value\":\"5 kg\"}],\"target\":\"…\"}\n\n" +
-      s"The question: $question"
-    Llm.complete[R](Reader.held(Reader.say(text, 400), "reading", schema)).map { f =>
+    Llm.complete[R](Reader.held(Reader.say(asked(names, question), 400), "reading", schema)).map { f =>
       val j = Json.fromText(f.reply.content)
       val target = j("target").string
       // the asked quantity at another moment is not the asked one
       Reading(target, j("known").list.toVector.filter(k => !Set("none", target)(k("name").string))
         .flatMap(k => Quantity.parse(k("value").string).map(k("name").string -> _)).toMap) }
+  /** how a question is given to be read */
+  def asked(names: Vector[String], question: String): String =
+    "Read the question: the values it gives and the one it asks for. Do not solve it, and do not add " +
+      "values it does not say. `none` is for what is not among the names.\n" +
+      s"The names: ${names.mkString(", ")}\n" +
+      "Reply as {\"known\":[{\"name\":\"…\",\"value\":\"5 kg\"}],\"target\":\"…\"}\n\n" +
+      s"The question: $question"

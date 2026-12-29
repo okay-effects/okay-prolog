@@ -3,6 +3,7 @@ package okay.prolog.qwen
 import okay.effects.json.Json
 import okay.llm.qwen.{Safetensors, Tokenizer}
 import okay.prolog.*
+import okay.prolog.llm.{Functions, Program}
 import okay.scala3.*
 import java.nio.file.{Files, Path}
 
@@ -13,7 +14,7 @@ import java.nio.file.{Files, Path}
  *   tools.json         its predicates as the functions both models' chat templates take
  *   config.json        whose vocabulary it is, what runs as weights and what is asked of the solver, and why
  */
-final case class Package(rules: Rules, ground: Ground, block: Option[Block]):
+final case class Package(rules: Rules, ground: Ground, block: Option[Block]) extends Program:
   /** the goal's answers: by the weights when all it asks is in them, else by the solver */
   def answer(goal: Term): Answers = (goal, block) match
     case (g: Term.Struct, Some(b)) if ground.atoms.exists(Package.key(_) == Key(g.name, g.args.size)) &&
