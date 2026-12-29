@@ -11,6 +11,15 @@ ThisBuild / resolvers ++= Seq("okay-scala" at "https://okay-effects.github.io/ok
   "okay-calc" at "https://okay-effects.github.io/okay-calc/maven",
   "okay-simple" at "https://okay-effects.github.io/okay-simple/maven",
   "okay-frames" at "https://okay-effects.github.io/okay-frames/maven")
+ThisBuild / homepage := Some(url("https://github.com/okay-effects/okay-prolog"))
+ThisBuild / licenses := List("Apache-2.0" -> url("https://www.apache.org/licenses/LICENSE-2.0.txt"))
+ThisBuild / versionScheme := Some("early-semver")
+
+/** RELEASES, ON GITHUB PAGES: `sbt publish` writes into `target/pages-maven/` (RELEASING.md) */
+val pagesRepository = settingKey[File]("the Maven repository a release is written to, for GitHub Pages")
+ThisBuild / pagesRepository := (ThisBuild / baseDirectory).value / "target" / "pages-maven"
+ThisBuild / publishTo := Some(MavenCache("pages", (ThisBuild / pagesRepository).value))
+ThisBuild / Compile / packageDoc / publishArtifact := false
 
 val effects = "io.github.okay-effects"
 
@@ -27,6 +36,8 @@ lazy val llm = crossProject(JVMPlatform, NativePlatform).crossType(CrossType.Pur
 
 /** THE PROGRAM IN A FORM QWEN3 AND QWEN4 EXECUTE (specs/concept.md §6): the finite logic as weights, the rest as calls */
 lazy val qwen = project.dependsOn(core.jvm, llm.jvm).settings(name := "okay-prolog-qwen",
+  // okay-inlay is on no Maven repository yet
+  publish / skip := true,
   libraryDependencies ++= Seq(effects %% "okay-inlay" % "0.1.0", effects %% "okay-llm-qwen" % "0.1.0",
     "org.scalameta" %% "munit" % "1.2.3" % Test),
   fork := true, run / baseDirectory := (ThisBuild / baseDirectory).value)

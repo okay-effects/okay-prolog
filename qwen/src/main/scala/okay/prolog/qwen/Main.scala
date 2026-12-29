@@ -46,10 +46,26 @@ object Main:
       val one = run(Llm.on(model)(Exam.join[Llm](rules(a) ++ rules(b), println)))
       Files.writeString(Path.of(out), one.text)
     case Vector("exam", a, b, joined, questions) => exam(rules(a), rules(b), rules(joined), questions)
-    case Vector("practice", program, count, out) =>
-      val made = run(Llm.on(model)(Practice.pairs[Llm](rules(program), count.toInt, 1, println)))
+    case Vector("practice", program, count, seed, out) =>
+      val made = run(Llm.on(model)(Practice.pairs[Llm](rules(program), count.toInt, seed.toInt, println)))
       Files.writeString(Path.of(out), made.map(_.json).mkString("", "\n", "\n"))
       println(s"% $out: ${made.size} pairs")
+    // how the pairs' questions are read by the model there is: with its additions or without
+    case Vector("reading", pairs) =>
+      val marks = Files.readString(Path.of(pairs)).linesIterator.map(Json.fromText)
+        .map(j => j("prompt").string -> j("answer").string).filter(_._1.startsWith("Read the question")).toVector.map {
+          (prompt, answer) =>
+            val names = prompt.linesIterator.find(_.startsWith("The names: ")).get.drop(11).split(", ").toVector
+            val question = prompt.substring(prompt.indexOf("The question: ") + 14)
+            val r = run(Llm.on(model)(Exam.read[Llm](names, question)))
+            val right = Json.fromText(answer)
+            def known(j: Json) = j("known").list.map(k => k("name").string -> k("value").string).toSet
+            val got = Json.fromText(r.json)
+            val (t, k) = (right("target") == got("target"), known(right) == known(got))
+            if !t || !k then println(s"$question\n  right $answer\n  read  ${r.json}")
+            (t, k) }
+      println(s"${marks.size} questions: read whole ${marks.count(_ && _)}, what is asked ${marks.count(_._1)}, " +
+        s"what is known ${marks.count(_._2)}")
     case Vector("pack", program, out) => pack(rules(program), out)
     case Vector("ask", dir, question) =>
       val said = run(Llm.on(model)(Functions.ask[Llm](loaded(dir), question)))

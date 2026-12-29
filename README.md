@@ -18,6 +18,13 @@ JVM and Scala Native: `sbt coreJVM/test llmJVM/test`. `qwen` (the logic as weigh
 [okay-inlay](https://github.com/okay-effects/okay-inlay), which is on no Maven repository yet: clone it and run
 `sbt publishLocal` there first.
 
+As a library, for the JVM and Scala Native:
+
+```scala
+resolvers += "okay-prolog" at "https://okay-effects.github.io/okay-prolog/maven"
+libraryDependencies += "io.github.okay-effects" %% "okay-prolog-llm" % "0.1.0"   // or okay-prolog, the language alone
+```
+
 An early work: what was measured, on how little, and what does not work yet is in the design, §10.
 
 ## Licence
