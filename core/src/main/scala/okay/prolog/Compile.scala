@@ -3,8 +3,8 @@ package okay.prolog
 import okay.calc.{Quantity, Rational}
 import okay.scala3.*
 
-/** a piece of a book, and where it is */
-final case class Passage(place: String, text: String)
+/** a piece of a book, and which book */
+final case class Passage(book: String, text: String)
 final case class Refused(sentence: String, why: String)
 
 /** THE READING OF A BOOK as an effect: who proposes sentences of the language for a passage (a model, code, a person)
@@ -28,11 +28,11 @@ object Compile:
     def one(p: Passage, got: Got, left: Int, before: Vector[Refused]): Got ! R =
       val known = (got._1.byKey.keys ++ got._1.solvers.keys).toVector.distinct.sortBy(_.toString)
       perform[Read](Read.Propose(p, known, before)).flatMap { said =>
-        val (bad, good) = said.partitionMap(s => judge(s, p, base).left.map(Refused(s, _)))
+        val (bad, good) = said.partitionMap(s => judge(s, p, base).flatMap(agrees(_, got._1)).left.map(Refused(s, _)))
         val next = good.foldLeft(got) { case ((rules, examples, refused), item) => item match
           case Item.Rule(r) =>
             val fresh = r.copy(clauses = r.clauses.filterNot(c => rules.clauses.exists(_.copy(from = None) ==
-              c.copy(from = None))), solvers = r.solvers -- rules.solvers.keys)
+              c.copy(from = None))))
             (rules ++ fresh, examples, refused)
           case Item.Worked(goal, quote) => (rules, (examples :+ (goal, quote)).distinct, refused) }
         // kept even if mended since: what a reading lost must be seen
@@ -45,7 +45,7 @@ object Compile:
     case Rule(rules: Rules)
     case Worked(goal: Term, quote: String)
 
-  private def flat(s: String) = s.replaceAll("\\s+", " ").trim.toLowerCase
+  private def flat(s: String) = s.replaceAll("[“”]", "\"").replace('’', '\'').replaceAll("\\s+", " ").trim.toLowerCase
   private val numeral = """(?<![A-Za-z_#0-9.^])[0-9]+(\.[0-9]+)?""".r
 
   /** WHAT THE TEXT ALLOWS: the words quoted are in it, its numbers are the quote's, its names are the passage's, and a
@@ -71,7 +71,7 @@ object Compile:
             _ <- check(inner.vars.isEmpty, "an example leaves nothing to find: put the book's answer in")
             _ <- check(goals(inner).forall(k => k != Key(":-", 1)), "an example is a goal")
           yield Item.Worked(inner, quote)
-        else Rules.read(t).flatMap(r =>
+        else Rules.read(Term.of("@", inner, Source(kind, quote, p.book).term)).flatMap(r =>
           for
             _ <- check(r.handlers.isEmpty && r.effects.isEmpty && r.meanings.paths.isEmpty,
               "a book states clauses and solvers only")
@@ -89,6 +89,14 @@ object Compile:
     case Term.Struct(n, _) => label(n)
     case _ => false
   private val label = Set("fact", "rule", "example")
+
+  /** one quantity of a book is measured one way: `work` is not a pure number here and joules there */
+  private def agrees(item: Item, before: Rules): Either[String, Item] = item match
+    case Item.Rule(r) =>
+      val known = Joined(before).quantities.toMap
+      Joined(r).quantities.find((n, d) => known.get(n).exists(_ != d)).map((n, d) =>
+        s"'$n' was measured in ${known(n)} before, here in $d").toLeft(item)
+    case _ => Right(item)
 
   /** the quantity is written in these words: a numeral and, for one with a unit, a unit that makes it so */
   private def numbered(quote: String, q: Quantity): Boolean =
@@ -135,7 +143,7 @@ object Compile:
       val telling = changed(goal).exists(ask(_).verdict == Verdict.No)
       (Example(goal, quote, ways.nonEmpty, if ways.nonEmpty then "" else
         if got.open.isEmpty then "it does not follow" else got.open.mkString("; ")),
-        ways.headOption.filter(_ => telling).fold(Vector.empty)(_.quotes.filter(q => flat(q) != flat(quote)))) }
+        ways.headOption.filter(_ => telling).fold(Vector.empty)(_.quotes.map(_.quote).filter(q => flat(q) != flat(quote)))) }
     val all = rules.clauses.flatMap(_.from).map(_.quote) ++ rules.solvers.values.flatMap(_.from).map(_.quote)
     // words two rules share do not tell which of them was used
     val by = judged.flatMap(_._2).filter(q => all.count(_ == q) == 1).toSet

@@ -8,43 +8,77 @@ import okay.scala3.*
 /** A LANGUAGE MODEL READS THE BOOK: the handler of `Read` over okay-llm's `Llm` */
 object Reader:
   val card: String =
-    """You turn a passage of a book into sentences of a small Prolog. Write only sentences, each ending with a full
-      |stop, nothing else, no code fence, no labels. Every sentence carries the passage's own words,
-      |copied letter for letter:
+    """You turn a passage of a book into sentences of a small Prolog. Reply with JSON alone: a list, each
+      |sentence with the passage's own words it was read from, copied letter for letter, and its kind:
       |
-      |% a fact
-      |planet(mars) @ stated("Mars is a planet").
-      |% a rule
-      |orbits(X, sun) :- planet(X) @ stated("Every planet goes round the sun").
-      |% a formula: each of its values with its unit, `value:"unit"`
-      |:- solver(density(density:"kg/m^3", mass:"kg", volume:"m^3"),
-      |  formula("density = mass / volume")) @ stated("Density is mass divided by volume").
-      |% an example: a goal, as it would be asked, with the answer in its place
-      |density(2[kg/m^3], 6[kg], 3[m^3]) @ example("6 kg in 3 cubic metres have a density of 2 kg/m3").
+      |[{"quote":"Mars is a planet","kind":"fact","sentence":"planet(mars)","values":[]},
+      |{"quote":"Every planet goes round the sun","kind":"rule","sentence":"orbits(X, sun) :- planet(X)","values":[]},
+      |{"quote":"Density is mass divided by volume","kind":"formula","sentence":"density = mass / volume",
+      |"values":[{"name":"density","unit":"kg/m^3"},{"name":"mass","unit":"kg"},{"name":"volume","unit":"m^3"}]},
+      |{"quote":"6 kg in 3 cubic metres have a density of 2 kg/m3","kind":"example",
+      |"sentence":"density(2[kg/m^3], 6[kg], 3[m^3])","values":[]}]
       |
       |- Names are lowercase English words of the passage, joined by _. Variables begin with a capital letter.
       |- Every variable of a rule's head is also in its body. A body is goals joined by commas; `not goal` denies.
-      |- A formula is written once, as a solver, never as a rule. Its values are full words, not letters or units, and
-      |  the formula uses the same words.
-      |- The full stop comes after the quote, at the very end of the sentence.
+      |- An equality between quantities is a formula, never a rule, also when it is said in words ("the work is the change
+      |  in energy"). `values` has every quantity of it, each once, with its SI unit (1 for a pure number), called in
+      |  full words, not by a letter: what the passage says the letter stands for. The formula is written with these
+      |  words, by + - * / ^, with one equality. An example of it is a goal whose
+      |  name is the formula's left side and whose arguments are its values, in their order.
+      |- Only numbers: no vectors, integrals or derivatives. Of a formula with them, take the plain case the passage
+      |  gives: a rate is one quantity divided by the time.
       |- A number with a unit is 36[km]. Never compute: the numbers are the passage's.
       |- A worked example, or a conclusion the passage draws from its rules, is an example: the goal with the book's
       |  answer in it, nothing left to find, its quote other words than the rule's.
       |- What cannot be said so is left out.""".stripMargin
 
+  /** the words a refused sentence was read from: shown the sentence itself, a model copies it whole into its reply */
+  private def quoted(sentence: String) = sentence.drop(sentence.lastIndexOf(" @ ") + 3).stripSuffix(".")
+
   private def task(p: Passage, known: Vector[Key], refused: Vector[Refused]): String =
     s"$card\n\n" + (if known.isEmpty then "" else s"Predicates there are already: ${known.mkString(", ")}\n\n") +
       s"The passage:\n${p.text}\n" + (if refused.isEmpty then "" else
-        "\nThese sentences were refused. Write each again, mended, or leave it out:\n" +
-          refused.map(r => s"${r.sentence}   % ${r.why}").mkString("\n"))
+        "\nWhat was read from these words was refused. Read them again, mended, or leave them out; only these:\n" +
+          refused.map(r => s"${quoted(r.sentence)}   refused: ${r.why}").mkString("\n"))
 
-  /** the sentences of a reply, each up to the full stop that ends its line */
+  /** a reply held to a JSON schema */
+  def held(ask: Ask, name: String, schema: String): Ask = ask.copy(format = Some(Json.obj(
+    "type" -> Json.Str("json_schema"), "json_schema" -> Json.obj("name" -> Json.Str(name),
+      "schema" -> Json.fromText(schema)))))
+  /** a unit is chosen: a model asked to write one writes `joule` */
+  private val units = Vector("1", "m", "m^2", "m^3", "kg", "s", "m/s", "m/s^2", "1/s", "Hz", "N", "N/m", "N*m", "J", "W",
+    "Pa", "kg/m^3", "kg*m/s", "kg*m^2", "m^3/s", "K", "J/K", "J/kg", "J/kg/K", "A", "V", "ohm", "C", "V/m", "mol", "kg/mol")
+  private val form = "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"quote\":{\"type\":\"string\"}," +
+    "\"kind\":{\"enum\":[\"fact\",\"rule\",\"formula\",\"example\"]},\"sentence\":{\"type\":\"string\"}," +
+    "\"values\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}," +
+    s"\"unit\":{\"enum\":[${units.map(u => s"\"$u\"").mkString(",")}]}},\"required\":[\"name\",\"unit\"],\"additionalProperties\":false}}}," +
+    "\"required\":[\"quote\",\"kind\",\"sentence\",\"values\"],\"additionalProperties\":false}}"
+
+  /** the language's own form is written by code: a model that knows the formula loses it in the brackets */
+  private def sentence(j: Json): String =
+    val said = j("sentence").string.trim.stripSuffix(".")
+    val kind = j("kind").string
+    val text = if kind != "formula" then said else
+      val listed = j("values").list.toVector.map(v => v("name").string.trim -> v("unit").string.trim)
+      def name(n: String) = n.trim.toLowerCase.replaceAll("[^a-z0-9]+", "_")
+      val plain = listed.map(_._1).sortBy(-_.length).foldLeft(said)((f, n) => f.replace(n, name(n)))
+        .replace("⋅", "*").replace("·", "*").replace("×", "*").replace("one_half", "1/2").replaceAll("=\\s*-\\s*", "= -1 * ")
+      // `change_in(kinetic_energy)` is a quantity of its own, not a function
+      val ofs = """([a-z_]{5,})\(([a-z_]+)\)""".r.findAllMatchIn(plain).map(m => m.group(2) -> s"${m.group(1)}_${m.group(2)}").toMap
+      val formula = ofs.foldLeft(plain) { case (f, (v, whole)) =>
+        f.replace(s"${whole.stripSuffix(s"_$v")}($v)", whole) }
+      val values = listed.map((n, u) => ofs.getOrElse(name(n), name(n)) -> (if u == "1/s" then "s^-1" else u)).distinct
+      s":- solver(${name(formula.takeWhile(_ != '='))}(${values.map((n, u) => s"${name(n)}:${Term.text(u)}").mkString(", ")}), " +
+        s"formula(${Term.text(formula)}))"
+    s"$text @ ${if kind == "example" then kind else "stated"}(${Term.text(j("quote").string)})."
+
+  /** the sentences of a reply; one cut off by the limit is lost, and those before it are not */
   def sentences(reply: String): Vector[String] =
-    val lines = reply.linesIterator.map(_.trim).filterNot(l => l.isEmpty || l.startsWith("```") || l.startsWith("%"))
-    val (done, rest) = lines.foldLeft((Vector.empty[String], "")) { case ((out, open), l) =>
-      val s = if open.isEmpty then l else s"$open $l"
-      if s.endsWith(".") then (out :+ s, "") else (out, s) }
-    if rest.isEmpty then done else done :+ rest
+    val from = reply.indexOf('[')
+    def read(s: String) = scala.util.Try(Json.fromText(s).list.toVector).toOption
+    val whole = if from < 0 then None else read(reply.substring(from)).orElse(
+      read(reply.substring(from, reply.lastIndexOf('}') + 1) + "]"))
+    whole.getOrElse(Vector.empty).map(sentence)
 
   def say(text: String, maxTokens: Int): Ask = Ask(Vector(Json.obj("role" -> Json.Str("user"),
     "content" -> Json.Str(text))), maxTokens = maxTokens, sampling = Sampling(temperature = Some(0.0)))
@@ -52,7 +86,7 @@ object Reader:
   def by[R[_], Rest[_], A](p: A ! R)(using Split[Read, R, Rest], In[Llm, Rest]): A ! Rest =
     handle(p, Handler.general[Read, Rest, A, A](pure)([X] => (op: Read[X], k: X => A ! Rest) => op match
       case Read.Propose(passage, known, refused) =>
-        Llm.complete[Rest](say(task(passage, known, refused), 1500)).flatMap(f => k(sentences(f.reply.content)))))
+        Llm.complete[Rest](held(say(task(passage, known, refused), 4000), "sentences", form)).flatMap(f => k(sentences(f.reply.content)))))
 
   /** the model as the world's `llm` and `choose` */
   def world[Rest[_]](using In[Llm, Rest]): Worlds.Handles[Rest] = Worlds.model[Rest]((question, options) =>

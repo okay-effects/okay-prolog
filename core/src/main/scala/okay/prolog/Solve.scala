@@ -24,7 +24,7 @@ object World:
     def unknown(why: String): Reply = Reply(Vector.empty, Some(why))
 
 /** one way the goal holds: its variables, what it rests on, the words of books it used */
-final case class Answer(values: Map[String, Term], because: Vector[Assumption], quotes: Vector[String]):
+final case class Answer(values: Map[String, Term], because: Vector[Assumption], quotes: Vector[Source]):
   def proved: Boolean = because.isEmpty
 /** every way found, and what stopped the search from being the whole of it */
 final case class Answers(ways: Vector[Answer], open: Vector[String]):
@@ -47,10 +47,10 @@ object Solve:
   private type Values = Map[Term.Var, Term]
   /** `within`: the handlers around the goal, the nearest first; `bits`: how near a meaning will do, if not the same */
   private final case class Goal(term: Term, within: List[String], bits: Option[Int])
-  private final case class Way(values: Values, because: Vector[Assumption], quotes: Vector[String]):
+  private final case class Way(values: Values, because: Vector[Assumption], quotes: Vector[Source]):
     def assuming(as: Vector[Assumption]): Way = copy(because = (because ++ as).distinct)
     def using(s: Option[Source]): Way = s.fold(this) { s =>
-      val w = copy(quotes = (quotes :+ s.quote).distinct)
+      val w = copy(quotes = (quotes :+ s).distinct)
       if s.kind == "proved" then w else w.assuming(Vector(Assumption(s.kind, s.quote))) }
 
   /** THE GOAL ASKED OF THE PROGRAM, its operations answered by `world`, whose own effects are `Rest` */

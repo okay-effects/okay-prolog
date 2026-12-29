@@ -3,14 +3,15 @@ package okay.prolog
 import okay.calc.{Expr, Rational, Units, Dim}
 import okay.calc.Quantity
 
-/** where a clause was read: `proved` by an example of the book, or another word, and the book's own words */
-final case class Source(kind: String, quote: String)
+/** where a clause was read: `proved` by an example of the book, or another word; the book's own words; the book */
+final case class Source(kind: String, quote: String, book: String = ""):
+  def term: Term = Term.Struct(kind, Term.Text(quote) +: Option.when(book.nonEmpty)(Term.Text(book)).toVector)
 
 final case class Clause(head: Term.Struct, body: Term, from: Option[Source]):
   def key: Key = Key(head.name, head.args.size)
   def term: Term =
     val c = if body == Term.atom("true") then head else Term.of(":-", head, body)
-    from.fold(c)(s => Term.of("@", c, Term.of(s.kind, Term.Text(s.quote))))
+    from.fold(c)(s => Term.of("@", c, s.term))
 
 /** A SOLVER INSIDE THE LANGUAGE: what a goal's arguments, some of them not known, come to; no search, no effects */
 trait Solver:
@@ -51,6 +52,13 @@ final case class Formula(places: Vector[(String, Dim)], left: Expr, right: Expr)
         case more => Left(s"${more.map(_._1).mkString(" and ")} are not known: one value may be left to find")
 
 object Formula:
+  /** a value the formula says nothing of: `compression = length - length` */
+  private def idle(left: Expr, right: Expr, names: Vector[String], v: String): Boolean =
+    def off(of: Int) = Expr.eval(Expr.Sub(left, right), names.zipWithIndex.map((n, i) =>
+      n -> Rational(BigInt(if n == v then of else 2 * i + 3), BigInt(7))).toMap).toOption.map(_._1)
+    val at = Vector(1, 2, 5).flatMap(off)
+    at.size == 3 && at.distinct.size == 1
+
   val read: Solver.Kind = (places, body) => body match
     case Vector(Term.Text(text)) if text.count(_ == '=') == 1 =>
       val Array(l, r) = text.split("=", 2): @unchecked
@@ -64,13 +72,31 @@ object Formula:
         a <- Expr.dim(left, dims)
         b <- Expr.dim(right, dims)
         _ <- Either.cond(a == b, (), s"the two sides are measured differently: $a and $b")
+        _ <- dims.keys.toVector.sorted.find(idle(left, right, dims.keys.toVector.sorted, _))
+          .map(v => s"'$v' makes no difference in the formula").toLeft(())
       yield Formula(places, left, right)
     case _ => Left("formula(\"value = expression\") was expected")
 
 final case class Declared(sign: Term, solver: Solver, from: Option[Source]):
   def term: Term =
     val d = Term.of(":-", sign)
-    from.fold(d)(s => Term.of("@", d, Term.of(s.kind, Term.Text(s.quote))))
+    from.fold(d)(s => Term.of("@", d, s.term))
+
+object Declared:
+  /** two laws of one quantity from as many values (`power = work / time`, `power = force * velocity`) are two: the
+   * second is called by its values too. The same law again is not kept twice */
+  def put(all: Map[Key, Declared], d: Declared): Map[Key, Declared] = d.sign match
+    case Term.Struct(w, Vector(Term.Struct(name, places), by)) =>
+      val key = Key(name, places.size)
+      all.get(key) match
+        case Some(other) if other.sign == d.sign => all
+        case Some(_) =>
+          val values = places.collect { case Term.Struct(":", Vector(Term.Struct(v, _), _)) => v }.filter(_ != name)
+          val longer = s"${name}_by_${values.mkString("_")}"
+          if longer == name || name.contains("_by_") then all.updated(Key(s"${name}_", places.size), d)
+          else put(all, d.copy(sign = Term.Struct(w, Vector(Term.Struct(longer, places), by))))
+        case None => all.updated(key, d)
+    case _ => all
 
 /** A PROGRAM: its clauses, the handlers written in it (clauses `handler:head :- body`), what is asked of the world and
  * how far its answers are trusted, its solvers, the paths of its names */
@@ -79,7 +105,7 @@ final case class Rules(clauses: Vector[Clause], handlers: Map[String, Vector[Cla
   lazy val byArity: Map[Int, Vector[Clause]] = clauses.groupBy(_.key.arity)
   lazy val byKey: Map[Key, Vector[Clause]] = clauses.groupBy(_.key)
   def ++(o: Rules): Rules = Rules(clauses ++ o.clauses, o.handlers.foldLeft(handlers) { case (all, (n, cs)) =>
-    all.updated(n, all.getOrElse(n, Vector.empty) ++ cs) }, effects ++ o.effects, solvers ++ o.solvers,
+    all.updated(n, all.getOrElse(n, Vector.empty) ++ cs) }, effects ++ o.effects, o.solvers.values.foldLeft(solvers)(Declared.put),
     meanings ++ o.meanings)
   def terms: Vector[Term] =
     effects.toVector.sortBy(_._1.toString).map((k, trust) => Term.of(":-", Term.of("effect",
@@ -101,6 +127,8 @@ object Rules:
   def read(t: Term): Either[String, Rules] = t match
     case Term.Struct("@", Vector(inner, Term.Struct(kind, Vector(Term.Text(quote))))) =>
       sentence(inner, Some(Source(kind, quote)))
+    case Term.Struct("@", Vector(inner, Term.Struct(kind, Vector(Term.Text(quote), Term.Text(book))))) =>
+      sentence(inner, Some(Source(kind, quote, book)))
     case Term.Struct("@", _) => Left(s"after @ a kind(\"quote\") was expected: $t")
     case _ => sentence(t, None)
 
@@ -116,6 +144,12 @@ object Rules:
     case s: Term.Struct => Right(none.copy(clauses = Vector(Clause(s, body, from))))
     case other => Left(s"a clause cannot begin with $other")
 
+  /** a unit or a formula, written "so" or 'so' */
+  private def text(t: Term): Option[String] = t match
+    case Term.Text(s) => Some(s)
+    case Term.Struct(s, Vector()) => Some(s)
+    case _ => None
+
   private def declaration(d: Term, from: Option[Source]): Either[String, Rules] = d match
     case Term.Struct("effect", Vector(Term.Struct("/", Vector(Term.Struct(n, Vector()), Term.Num(a))),
         Term.Struct(trust, Vector()))) if a.value.d == 1 =>
@@ -124,8 +158,8 @@ object Rules:
       Right(none.copy(meanings = Meanings(Map(n -> path))))
     case Term.Struct("solver", Vector(sign: Term.Struct, Term.Struct(kind, body))) =>
       val places = sign.args.map {
-        case Term.Struct(":", Vector(Term.Struct(v, Vector()), Term.Text(u))) =>
-          Units.parse(u).map(v -> _.dim).toRight(s"not a unit: $u")
+        case Term.Struct(":", Vector(Term.Struct(v, Vector()), t)) if text(t).nonEmpty =>
+          Units.parse(text(t).get).map(v -> _.dim).toRight(s"not a unit: ${text(t).get}")
         case other => Left(s"value:\"unit\" was expected, found $other") }
       for
         ps <- places.foldLeft[Either[String, Vector[(String, Dim)]]](Right(Vector.empty))((acc, p) =>
@@ -133,6 +167,6 @@ object Rules:
         _ <- Either.cond(ps.map(_._1).distinct.size == ps.size, (), s"two values of ${sign.name} have one name")
         read <- Solver.kinds.get(kind).toRight(
           s"no kind of solver '$kind'; there are ${Solver.kinds.keys.mkString(", ")}")
-        solver <- read(ps, body).left.map(w => s"${sign.name}: $w")
+        solver <- read(ps, body.map(b => text(b).fold(b)(Term.Text(_)))).left.map(w => s"${sign.name}: $w")
       yield none.copy(solvers = Map(Key(sign.name, sign.args.size) -> Declared(d, solver, from)))
     case other => Left(s"not a declaration: $other")

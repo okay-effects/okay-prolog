@@ -39,6 +39,19 @@ object Main:
           println(s"% $out/$host: ${p.ground.atoms.size} facts and ${p.ground.rules.size} rules as weights, " +
             s"${Files.size(Path.of(out, host, "model.safetensors")) / 1024} KB; " +
             s"by the solver: ${p.ground.outside.keys.mkString(", ")}") }
+    case Vector("read", file, out) =>
+      val book = Path.of(file).getFileName.toString.takeWhile(_ != '.')
+      val passages = ("\n" + Files.readString(Path.of(file))).split("\n# ").toVector.drop(2)
+        .map(t => t.split("\nRetrieved from")(0)).filter(_.length > 30).map(Passage(book, _))
+      // each reading loses something else, and the judge keeps the wrong out: read `READS` times, all kept
+      val all = Vector.fill(env("READS", "2").toInt)(passages).flatten
+      val made = run(Llm.on(model)(Reader.by[Llm + Read, Llm, Book](Compile.book[Llm + Read](all))))
+      Files.writeString(Path.of(out), made.text + made.refused.map(r =>
+        s"% refused (${r.why}): ${r.sentence.replace("\n", " ")}\n").mkString)
+    case Vector("join", a, b, out) =>
+      val as = run(Llm.on(model)(Exam.aliases[Llm](rules(a), rules(b), println)))
+      Files.writeString(Path.of(out), as.map(al => s"${al.a}\t${al.b}\t${al.why.kind}\t${al.why.what}\n").mkString)
+    case Vector("exam", a, b, joined, questions) => exam(rules(a), rules(b), joined, questions)
     case Vector("ask", dir, question) =>
       val (answer, log) = run(Llm.on(model)(Functions.converse[Llm](loaded(dir), question)))
       log.foreach(l => println(s"  $l"))
@@ -48,5 +61,29 @@ object Main:
     case _ =>
       println("compile <book.txt> <out dir> | ask <package dir> <question> | goal <package dir> <goal>")
       sys.exit(2)
+
+  private def rules(file: String): Rules = Rules.parse(Files.readString(Path.of(file))).fold(w => sys.error(w), identity)
+  private def lines(file: String) = Files.readString(Path.of(file)).linesIterator.map(_.split("\t")).toVector
+
+  private def exam(a: Rules, b: Rules, joined: String, questions: String): Unit =
+    val as = lines(joined).map(l => Alias(l(0), l(1), Assumption(l(2), l(3))))
+    val runs = Vector("a" -> Joined(a, as), "b" -> Joined(b, as), "both, no names joined" -> Joined(a ++ b),
+      "both" -> Joined(a ++ b, as))
+    val names = Joined(a ++ b).quantities.map(_._1).distinct
+    val marks = lines(questions).map { q =>
+      val r = run(Llm.on(model)(Exam.read[Llm](names, q(2))))
+      println(s"\n[${q(0)}, ${q(1)}] ${q(2)}\n  asked ${r.target}, known ${r.known.map((n, v) => s"$n = ${Term.show(v)}").mkString(", ")}")
+      runs.map { (name, j) =>
+        val found = j.find(r.target, r.known)
+        val right = okay.calc.Quantity.parse(q(1))
+        val mark = if found.isEmpty then "none" else if found.size > 1 then "several"
+          else if right.exists(x => x.dim == found.head.value.dim && ((x.value - found.head.value.value).toBigDecimal.abs <=
+            x.value.toBigDecimal.abs * BigDecimal("0.01"))) then "right" else "wrong"
+        println(s"  $name: $mark" + found.map(f => s"\n    ${f.steps.mkString("; ")}" + (if f.because.isEmpty then "" else
+          s"\n      on trust: ${f.because.filter(_.kind != "stated").map(_.toString).mkString("; ")}")).mkString)
+        (q(0), name, mark) } }.flatten
+    println()
+    for (need, name) <- marks.map(m => (m._1, m._2)).distinct do
+      println(s"needs $need, run on $name: ${marks.filter(m => m._1 == need && m._2 == name).groupBy(_._3).map((k, v) => s"${v.size} $k").mkString(", ")}")
 
   private def loaded(dir: String): Package = Package.load(Path.of(dir)).fold(w => sys.error(w), identity)
