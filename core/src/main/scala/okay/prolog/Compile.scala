@@ -79,10 +79,21 @@ object Compile:
               .map(v => s"$v of the head is not found by the body").toLeft(())
             _ <- r.clauses.flatMap(c => names(c.head)).find(n => !flat(p.text).contains(n.takeWhile(_ != '_').take(4)
               .toLowerCase)).map(n => s"'$n' is not a word of the text").toLeft(())
+            _ <- Joined(r).quantities.map(_._1).flatMap(unnamed).headOption.toLeft(())
             _ <- r.clauses.map(_.key).find(k => base.effects.contains(k)).map(k => s"$k is asked of the world")
               .toLeft(())
           yield Item.Rule(r))
     yield item
+
+  /** a law is of quantities called in words: a unit is no quantity, and a letter means another thing in each book */
+  private def unnamed(name: String): Option[String] =
+    if units(name.stripSuffix("s")) then Some(s"'$name' is a unit, not a quantity: how a unit is defined is no law")
+    else if name.length < 3 || name.split('_').exists(_.length == 1) then
+      Some(s"'$name' is a letter: call the quantity in full words, as the passage does")
+    else None
+  private val units = Set("meter", "metre", "second", "minute", "hour", "gram", "kilogram", "newton", "joule", "watt",
+    "pascal", "hertz", "kelvin", "ampere", "volt", "ohm", "coulomb", "mole", "radian", "degree", "newton_meter",
+    "newton_metre", "watt_second")
 
   private def labels(t: Term) = t match
     case Term.Struct(":-", Vector(h: Term.Struct, _)) => label(h.name)

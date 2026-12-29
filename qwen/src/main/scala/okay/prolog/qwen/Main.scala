@@ -49,7 +49,7 @@ object Main:
       Files.writeString(Path.of(out), made.text + made.refused.map(r =>
         s"% refused (${r.why}): ${r.sentence.replace("\n", " ")}\n").mkString)
     case Vector("join", a, b, out) =>
-      val as = run(Llm.on(model)(Exam.aliases[Llm](rules(a), rules(b), println)))
+      val as = run(Llm.on(model)(Exam.aliases[Llm](rules(a) ++ rules(b), println)))
       Files.writeString(Path.of(out), as.map(al => s"${al.a}\t${al.b}\t${al.why.kind}\t${al.why.what}\n").mkString)
     case Vector("exam", a, b, joined, questions) => exam(rules(a), rules(b), joined, questions)
     case Vector("ask", dir, question) =>
@@ -74,13 +74,14 @@ object Main:
       val r = run(Llm.on(model)(Exam.read[Llm](names, q(2))))
       println(s"\n[${q(0)}, ${q(1)}] ${q(2)}\n  asked ${r.target}, known ${r.known.map((n, v) => s"$n = ${Term.show(v)}").mkString(", ")}")
       runs.map { (name, j) =>
-        val found = j.find(r.target, r.known)
+        val (found, denied) = run(Llm.on(model)(Exam.answers[Llm](j, r, q(2))))
         val right = okay.calc.Quantity.parse(q(1))
         val mark = if found.isEmpty then "none" else if found.size > 1 then "several"
           else if right.exists(x => x.dim == found.head.value.dim && ((x.value - found.head.value.value).toBigDecimal.abs <=
             x.value.toBigDecimal.abs * BigDecimal("0.01"))) then "right" else "wrong"
         println(s"  $name: $mark" + found.map(f => s"\n    ${f.steps.mkString("; ")}" + (if f.because.isEmpty then "" else
           s"\n      on trust: ${f.because.filter(_.kind != "stated").map(_.toString).mkString("; ")}")).mkString)
+        denied.foreach(d => println(s"      does not hold here: $d"))
         (q(0), name, mark) } }.flatten
     println()
     for (need, name) <- marks.map(m => (m._1, m._2)).distinct do

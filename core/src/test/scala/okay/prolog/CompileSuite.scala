@@ -8,7 +8,7 @@ class CompileSuite extends munit.FunSuite:
     "So Moby breathes air. " +
     "A boat floats if its load is light.")
   private val good = Vector(
-    """:- solver(speed(v:"m/s", way:"m", time:"s"), formula("v = way / time"))
+    """:- solver(speed(speed:"m/s", way:"m", time:"s"), formula("speed = way / time"))
       @ stated("The speed is the way divided by the time").""",
     """speed(5[m/s], 36[km], 2[h]) @ example("goes 36 km in 2 h has a speed of 5 m/s").""",
     """mammal(X) :- whale(X) @ stated("Every whale is a mammal").""",

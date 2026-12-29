@@ -2,6 +2,7 @@ package okay.prolog.qwen
 
 import okay.llm.Llm
 import okay.prolog.*
+import okay.prolog.llm.Reader
 import okay.scala3.*
 import java.nio.file.Files
 import scala.util.Random
@@ -14,6 +15,13 @@ class PackageSuite extends munit.FunSuite:
     val dir = Files.createTempDirectory("okay-prolog")
     p.save(dir, "qwen3", None)
     Package.load(dir).fold(w => fail(w), identity)
+
+  test("the end less the beginning is read as a change") {
+    val j = Vector("work", "energy_final", "energy_initial").map(_ -> "J")
+    assertEquals(Reader.changes("work = -1 * (energy_final - energy_initial)", j),
+      ("work = -1 * change_in_energy", Vector("work" -> "J", "change_in_energy" -> "J")))
+    assertEquals(Reader.changes("work = energy_final", j.take(2)), ("work = energy_final", j.take(2)))
+  }
 
   private val whales = """
     :- solver(speed(v:"m/s", way:"m", time:"s"), formula("v = way / time")) @ proved("speed is way by time").
