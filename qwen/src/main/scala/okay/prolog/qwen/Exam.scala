@@ -11,7 +11,8 @@ import okay.scala3.std.State
 /** TWO BOOKS JOINED AND EXAMINED: the names of one put to those of the other, and questions run on each book and on
  * both */
 object Exam:
-  /** TWO BOOKS AS ONE PROGRAM: made ready (`Joined.ready`), and what is one quantity said by `same`. For each name the model chooses among all it could be. `same` counts if each of
+  /** TWO BOOKS AS ONE PROGRAM: made ready (`Joined.ready`), and what is one quantity said by `same`. For each
+   * name the model chooses among all it could be. `same` counts if each of
    * the two was chosen for the other, for nothing checks it later; what only one side says has a condition, asked at
    * each use */
   def join[R[_]](r: Rules, said: String => Unit)(using In[Llm, R]): Rules ! R =

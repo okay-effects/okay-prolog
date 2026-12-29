@@ -47,7 +47,8 @@ object Term:
     def both(p: Int) = Op(p, p - 1, p - 1)
     def right(p: Int) = Op(p, p - 1, p)
     def left(p: Int) = Op(p, p, p - 1)
-    Map("@" -> both(1250), "when" -> both(1225), ":-" -> both(1200), ";" -> right(1100), "->" -> right(1050), "," -> right(1000),
+    Map("@" -> both(1250), "when" -> both(1225), ":-" -> both(1200), ";" -> right(1100), "->" -> right(1050),
+      "," -> right(1000),
       ":" -> right(200), "+" -> left(500), "-" -> left(500), "*" -> left(400), "/" -> left(400), "^" -> right(200)) ++
       Vector("=", "\\=", "is", "<", ">", "=<", ">=", "=:=").map(_ -> both(700))
   val prefix: Map[String, Op] = Map(":-" -> Op(1200, 0, 1199), "not" -> Op(900, 0, 900), "~" -> Op(900, 0, 900),

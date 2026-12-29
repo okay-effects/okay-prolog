@@ -78,7 +78,8 @@ class PackageSuite extends munit.FunSuite:
   test("two books joined, packed and read back: a model calls find, and is asked of the condition it stands on") {
     val r = Joined.ready(rules("""
       :- solver(work(work:"J", force:"N", way:"m"), formula("work = force * way")) @ stated("w", "A").
-      :- solver(motion(energy:"J", mass:"kg", speed:"m/s"), formula("energy = 1/2 * mass * speed^2")) @ proved("e", "B").
+      :- solver(motion(energy:"J", mass:"kg", speed:"m/s"),
+        formula("energy = 1/2 * mass * speed^2")) @ proved("e", "B").
       :- same(work, energy) @ said("work is energy")."""))
     val p = stored(pack(r.text))
     assertEquals(p.rules, r)
@@ -91,6 +92,14 @@ class PackageSuite extends munit.FunSuite:
       Functions.converse[Llm](p, "How fast is the sled?")))
     assertEquals(talk("yes")._1, "value = 4 m/s")
     assert(talk("no")._1.startsWith("not known: speed is not found from"))
+    // answered from its own head, it is sent back to the program, once
+    val own = run(Llm.fake[Llm, Pure, (String, Vector[String])](t =>
+      if t.startsWith("You have not asked") then call else if t.startsWith("value = ") then "4 m/s"
+      else if t.contains("May it be taken") then "{\"why\":\"so\",\"answer\":\"yes\"}" else "I guess 5 m/s")(
+      Functions.converse[Llm](p, "How fast is the sled?")))
+    assertEquals((own._1, own._2.size), ("4 m/s", 1))
+    assertEquals(run(Llm.fake[Llm, Pure, (String, Vector[String])](_ => "I guess")(
+      Functions.converse[Llm](p, "How fast?"))), ("I guess", Vector.empty))
     val find = Functions.of(r).find(_.key.name == "find").get
     import okay.effects.json.Json
     assert(find.goal(Json.fromText("{\"target\":\"height\",\"known\":[]}")).left.exists(_.contains("no law speaks")))

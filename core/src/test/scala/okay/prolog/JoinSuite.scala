@@ -142,7 +142,8 @@ class JoinSuite extends munit.FunSuite:
 
   test("made ready: laws no example proves, angles and changes get their conditions, in the program's own text") {
     val r = Joined.ready(b ++ rules("""
-      :- solver(work(work:"J", force:"N", way:"m", angle:"1"), formula("work = force * way * cos(angle)")) @ stated("w").
+      :- solver(work(work:"J", force:"N", way:"m", angle:"1"),
+        formula("work = force * way * cos(angle)")) @ stated("w").
       :- solver(gain(work:"J", change_in_energy:"J"), formula("work = change_in_energy")) @ stated("g")."""))
     assertEquals(rules(r.text), r)
     assertEquals(r.solvers.values.filter(_.when.isEmpty).map(_.from.get.quote).toVector, Vector("e"))

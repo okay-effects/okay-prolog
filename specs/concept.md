@@ -33,7 +33,7 @@ book ──Read──▶ sentences ──judge──▶ program (.pl) ──pack
 
 ## 2. The language (*built*, `core`)
 
-Prolog's text with four additions:
+Prolog's text with these additions:
 
 ```prolog
 :- effect(llm/2, said).                      % asked of the world; its answers are only `said`
@@ -46,6 +46,13 @@ memo:llm(Q, A) :- (recall(told(Q, B)) -> A = B ; llm(Q, A), remember(told(Q, A))
 - **A new effect is made of those there are.** `handler:head :- body` is a clause of a handler; `with(memo, Goal)` puts
   it around a goal. Its own body asks what is *outside* it, so `memo` above asks the real model once and memory after.
 - **A new kind of solver** is a word in `Solver.kinds`: how its declaration is read, how it answers. `formula` is one.
+- **A condition**: `Sentence when Goal`, for a law, a name or a default; it is used only where the goal holds. The goal is
+  asked like any other: clauses, a handler, a model, a memory or a person may answer it. Not known is not held.
+- `:- same(height, elevation) when Goal @ said("why")`: one quantity under two names.
+- `:- default(angle = 0) when Goal`: the value of a quantity nobody gives.
+- **`find(Target, [force = 100[N], …], Value)`**: the laws joined by the quantities they share; nobody writes the plan.
+  Each condition its ways stand on is asked once; a way whose condition fails is left, and another looked for. All
+  values found are given. That none is found is `Unknown`, never `No`. `~ find(…)` also takes names near by their bits.
 - `sure(G)`: only what is proved. `not`, `->`, `once`, `findall` as in Prolog, but see §3. No cut `!`: `once` and `->`
   do its work and can be reasoned about.
 - **What a handler cannot do**: hold the rest of the program as a value. It resumes by succeeding, several times by
@@ -95,7 +102,8 @@ believed**; `Compile.book` judges, and tells back what was refused, once.
 3. *What is missing is named*: a predicate the rules ask and nobody answers is a **hole**. It is where an effect goes:
    a person, a memory, a model, another book.
 
-Books join by putting programs together (`++`), and one book's holes are filled by another's clauses.
+Books join by putting programs together (`++`), and one book's holes are filled by another's clauses. Their laws meet
+in `find`, by `same` where the names differ (§9).
 
 Measured by others here, and followed: a local 35B did not write a Datalog theory in one piece (okay-study §4.2–4.3:
 0 of 10), but chooses and mends single sentences well. Hence one sentence at a time, each with its quote.
@@ -163,19 +171,19 @@ config.json         the host; what is weights, what goes to the solver, and why
   changes from run to run (§10). A false law with a quote and no example to catch it is used like a true one.
 - Joining (`Join`) is of formulas only. Facts and rules of two books meet by equal names or `~`.
 
-### Joining two books (*built*: `core/Join`, `qwen/Exam`)
+### Joining two books (*built*, in the language)
 
-`Joined(rules, aliases).find(target, known)` goes from the values known, law by law, to the one asked: nobody writes the
-plan. Laws meet where a quantity has one name and dimension, or by an `Alias` the model proposed. Each answer has its
-steps, its books and its assumptions. What is exact in it:
+Two books joined are **one program**: `join a.pl b.pl ab.pl` writes their laws, the `same` the model proposed, and the
+conditions, as text that a person may read and mend; `pack` makes the package for Qwen of it, where `find` is one of the
+functions, and a condition met on the way is put to the same model with the question's words. `Joined.ready` gives a law
+no example proves the condition that it applies to what happens. What is exact in `find`:
 - a unit or a letter is refused as a quantity's name; `x_final - x_initial` is read as `change_in_x`;
 - two names met in one law are two quantities, and are not asked about;
 - a chain that gives one quantity two values is no answer;
 - several values are all shown: none is chosen silently.
 
-What the model says: `same` (both names must choose each other) and `if` (one side is enough). Each `if`, and each law
-used that no example proved, is put to the question: does it hold here? What does not is taken away; a verdict that
-cannot be read counts as no.
+What the model says: `same` with no condition (both names must choose each other), or `when holds("…")` (one side is
+enough). `holds/1` is an effect, its answers only `said`; a reply that cannot be read is not known, and so not used.
 
 ## 10. Measured
 
@@ -231,6 +239,18 @@ before what it showed was mended. "Several" means that more than one value was g
 - **Most second values are a lost condition or a false law**: "ΔK = -ΔU" (only where no other force works) gives the
   minus sign; `kinetic_energy = mass * velocity^2`, "read" from "K: Kinetic energy (J)", gives twice the power.
 - The four questions neither book answers were left unanswered in every run.
+
+**The same two readings, the joining in the language** (joined anew, conditions worded anew, 3 runs, all alike):
+
+| questions needing both books | right | several, the right one among them | none | wrong |
+|---|---|---|---|---|
+| set 1 | 5 of 6 | 0 | 1 | 0 |
+| set 2 | 6 of 8 | 2 | 0 | 0 |
+
+Either book alone: 0 of 8 on set 2, 0 and 1 of 6 on set 1 (the badly made question). By a person's look the reasons are
+now sound but for that question. Why it is steadier is not known: names and conditions were put to the model in other
+words, once; another joining or reading may do worse. The sets have been seen by now: the next estimate needs new
+questions.
 
 Next: a law's quote must speak of its values, not only of its left side; a law keeps its condition as the book says it;
 verdicts by several askings, with the split shown; exams run several times, reasons judged and not numbers only.

@@ -68,7 +68,8 @@ object Solve:
         case World.Perform(g, because) => world(g, because).flatMap(k)))
       .map { (seen, ways) =>
         val named = goal.vars.filterNot(_.name.startsWith("_"))
-        Answers(ways.toVector.map(w => Answer(named.map(v => v.name -> fill(v, w.values)).toMap, w.because, w.quotes, w.steps))
+        Answers(ways.toVector.map(w =>
+          Answer(named.map(v => v.name -> fill(v, w.values)).toMap, w.because, w.quotes, w.steps))
           .distinct, seen.open.distinct) }
 
   /** with nobody outside */
@@ -245,7 +246,8 @@ object Solve:
             case Some(d) => d.solver.answer(s.args.map(fill(_, way.values))) match
               case Left(why) => open(s"${s.name}: $why")
               case Right(found) => Choose.among[Solver.Found, Search](found.toList).flatMap(f =>
-                on(d.when.toList.map(Goal(_, goal.within, None)), unify(s, Term.Struct(s.name, f.args), way.using(d.from).assuming(Option.when(f.rounded)(
+                on(d.when.toList.map(Goal(_, goal.within, None)), unify(s, Term.Struct(s.name, f.args),
+                  way.using(d.from).assuming(Option.when(f.rounded)(
                   Assumption("rounded", s"${s.name}, its numbers to a few digits")).toVector), None), rest))
             case None =>
               val near = goal.bits.fold(rules.byKey.getOrElse(key, Vector.empty))(n =>

@@ -95,7 +95,8 @@ object Functions:
         case Term.Struct("solver", Vector(Term.Struct(_, args), _)) => args.collect {
           case Term.Struct(":", Vector(Term.Struct(n, _), Term.Text(u))) => n -> s"a number with its unit, as 5 $u" }
         case _ => Vector.empty
-      Predicate(k, d.from.fold("Computes the one value left out.")(s => s"${s.quote}. Computes the one value left out."),
+      Predicate(k, d.from.fold("Computes the one value left out.")(s =>
+          s"${s.quote}. Computes the one value left out."),
         places, Vector.empty))
     val asked = rules.clauses.map(_.key).distinct.map { k =>
       val cs = rules.byKey(k)
@@ -130,10 +131,13 @@ object Functions:
     val functions = of(program.rules)
     val world: Worlds.Handles[R] = Reader.holds[R](question).orElse(Reader.world[R])
     def msg(role: String, text: String) = Json.obj("role" -> Json.Str(role), "content" -> Json.Str(text))
-    def go(messages: Vector[Json], left: Int, log: Vector[String]): (String, Vector[String]) ! R =
+    def go(messages: Vector[Json], left: Int, log: Vector[String], sent: Boolean): (String, Vector[String]) ! R =
       Llm.complete[R](Ask(messages, tools = functions.map(_.json), maxTokens = 300,
         sampling = Sampling(temperature = Some(0.0)))).flatMap { f =>
-        if f.reply.toolCalls.isEmpty || left == 0 then pure[(String, Vector[String]), R]((f.reply.content.trim, log))
+        // its own words are no answer of the program: once it is sent back
+        if f.reply.toolCalls.isEmpty && log.isEmpty && !sent then go(messages :+ msg("assistant", f.reply.content) :+
+          msg("user", "You have not asked the functions. Call the one that fits; if none does, say so."), left, log, true)
+        else if f.reply.toolCalls.isEmpty || left == 0 then pure[(String, Vector[String]), R]((f.reply.content.trim, log))
         else
           val asked = f.reply.toolCalls.toVector.foldLeft(pure[Vector[Done], R](Vector.empty))((acc, c) =>
             acc.flatMap(all => functions.find(_.key.name == c.name).toRight(s"no function ${c.name}")
@@ -148,5 +152,6 @@ object Functions:
                   "name" -> Json.Str(d.name), "arguments" -> d.arguments)))))
             val replies = done.zipWithIndex.map((d, i) => Json.obj("role" -> Json.Str("tool"),
               "tool_call_id" -> Json.Str(s"call_${log.size + i}"), "content" -> Json.Str(d.reply)))
-            go((messages :+ calls) ++ replies, left - 1, log ++ done.map(d => s"${d.goal}  =>  ${d.reply}")) } }
-    go(Vector(msg("system", rule), msg("user", question)), turns, Vector.empty)
+            go((messages :+ calls) ++ replies, left - 1, log ++ done.map(d => s"${d.goal}  =>  ${d.reply}"),
+              sent) } }
+    go(Vector(msg("system", rule), msg("user", question)), turns, Vector.empty, false)

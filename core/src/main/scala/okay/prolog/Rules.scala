@@ -127,7 +127,8 @@ final case class Rules(clauses: Vector[Clause], handlers: Map[String, Vector[Cla
       Term.of("/", Term.atom(k.name), Term.number(Rational(k.arity))), Term.atom(trust)))) ++
       meanings.paths.toVector.sorted.map((n, p) =>
         Term.of(":-", Term.of("meaning", Term.atom(n), Term.Text(p)))) ++
-      solvers.toVector.sortBy(_._1.toString).map(_._2.term) ++ same.map(_.term) ++ defaults.map(_.term) ++ clauses.map(_.term) ++
+      solvers.toVector.sortBy(_._1.toString).map(_._2.term) ++ same.map(_.term) ++ defaults.map(_.term) ++
+      clauses.map(_.term) ++
       handlers.toVector.sortBy(_._1).flatMap((h, cs) => cs.map(c => c.copy(head =
         Term.Struct(":", Vector(Term.atom(h), c.head))).term))
   def text: String = terms.map(t => s"$t.\n").mkString
