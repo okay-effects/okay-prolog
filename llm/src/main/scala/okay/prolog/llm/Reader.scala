@@ -21,7 +21,8 @@ object Reader:
       |- Names are lowercase English words of the passage, joined by _. Variables begin with a capital letter.
       |- Every variable of a rule's head is also in its body. A body is goals joined by commas; `not goal` denies.
       |- An equality between quantities is a formula, never a rule, also when it is said in words ("the work is the
-      |  change in energy"). `values` has every quantity of it, each once, with its SI unit (1 for a pure number), called in
+      |  change in energy"). `values` has every quantity of it, each once, with its SI unit (1 for a pure number),
+      |  called in
       |  full words, not by a letter: what the passage says the letter stands for. The formula is written with these
       |  words, by + - * / ^, with one equality. An example of it is a goal whose
       |  name is the formula's left side and whose arguments are its values, in their order.
