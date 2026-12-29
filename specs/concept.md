@@ -299,5 +299,25 @@ so all the values are given.
 runs, the other 3 unanswered. The model had read them well, but `1000 Вт` was no quantity to the program and was
 dropped without a word. Now units are read as the language writes them, and a value that cannot be read is said.
 
+**Rows trained to read questions do not help** (2026-12-29, one training). PLE rows of Qwen4 trained on 65 of 72 pairs
+of the physics program (`practice`, seed 1; 5 epochs, lr 0.05, 27 minutes); the loss of the 7 pairs held out fell from
+1.44 to 0.40. Then the same questions with the rows and without:
+
+| questions | | without | with the rows |
+|---|---|---|---|
+| 59 of `practice`, asking and giving what no training question did: the answers of the reading | the same as of the right reading | 39, 40 (two runs) | 43 |
+| | the right one among several | 7, 6 | 5 |
+| | none | 12, 12 | 8 |
+| | other | 1, 1 | 3 |
+| set 3, by hand (12 the books answer) | right / several / none | 9 / 3 / 0 | 6 / 4 / 2 |
+| in Russian, by hand (9) | right / several / none | 9 / 0 / 0 | 8 / 1 / 0 |
+
+On questions like those it was trained on, a little better, within what one training can show; on a person's, worse:
+`10 m/s` was read as a distance, a mass was left out, `kg·m²` written as `m²`. No question neither book answers was
+answered. So the physics addition is its program alone, and the reading stays the model's own. What the count showed is
+elsewhere: `40 kg·s⁻²` and `12 секунд` had been lost by our code (mended), and the misreadings left are mostly of names
+the book's reading made badly (`distribution`, in m²) or made twice (`work`, `change_in_work`), which are the program's
+to mend, not the model's to learn.
+
 Next: a law's quote must speak of its values, not only of its left side; a law keeps its condition as the book says it;
 verdicts by several askings, with the split shown; exams run several times, reasons judged and not numbers only.

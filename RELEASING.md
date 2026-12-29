@@ -18,4 +18,4 @@ current number (0.1.0), the tag moved; a new number only when someone else depen
    git push -f origin v0.1.0
    ```
 
-5. A user that had the old jars clears them: `rm -rf ~/Library/Caches/Coursier/v1/https/okay-effects.github.io/okay-prolog`.
+5. A user that had the old jars clears them (and any `~/.ivy2/local/io.github.okay-effects/okay-prolog*`, which win): `rm -rf ~/Library/Caches/Coursier/v1/https/okay-effects.github.io/okay-prolog`.

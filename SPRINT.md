@@ -16,8 +16,10 @@
       did not give is marked so also after a call that did not help. (Done 2026-12-29, concept §10.)
 - [x] P9 A book as an addition to the model there is, `<model>+<book>` (concept §6.4): in okay-mlx master and
       installed (2026-12-29); its trial door beside a running gateway: `okay-mlx books 8099`.
-- [ ] P9a PLE rows trained on `practice` pairs of the physics program: readings right before and after, on questions-3
-      and questions-ru, which are never trained on. Waits for `pairs` in the installed gateway.
+- [x] P9a PLE rows trained on `practice` pairs of the physics program: no help on questions not trained on, some harm
+      (concept §10), so not attached. The rows are kept in `runs/ple/rows`, outside git.
+- [ ] P9c Names made badly by the reading: `distribution` in m² for a radius squared, `work` beside `change_in_work`.
+      And a value whose unit is not one its name can have (`distance = 10 m/s`) is said, not taken.
 - [ ] P9b Several books at once, `<model>+physics+chemistry`: their programs joined, their rows added.
 - [ ] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).
 - [ ] P8a What the exams showed: a law's quote must name its values; verdicts by several
