@@ -55,18 +55,17 @@ object Exam:
   type Told = Map[Term, World.Reply]
   def answer(rules: Rules, reading: Reading, question: String, told: Told): (Told, Answers) ! Llm =
     type Asking[X] = (Llm + State % Told)[X]
-    val known = Term.list(reading.known.toVector.sortBy(_._1).map((n, q) =>
-      Term.of("=", Term.atom(n), Term.Num(q))))
     val once: Worlds.Handles[Asking] =
       case (goal @ Term.Struct("holds", _), because) => State.get[Told, Asking].flatMap(_.get(goal) match
         case Some(reply) => pure(reply)
         case None => Reader.holds[Asking](question)((goal, because)).flatMap(reply =>
           State.modify[Told, Asking](_.updated(goal, reply)).map(_ => reply)))
-    State.run[Told, Asking, Llm, Answers](told)(Solve.ask[Asking](rules,
-      Term.of("find", Term.atom(reading.target), known, Term.Var("Value", 0)))(Worlds.all[Asking](once)))
+    State.run[Told, Asking, Llm, Answers](told)(Solve.ask[Asking](rules, reading.goal)(Worlds.all[Asking](once)))
 
   /** a question read: what is asked and what is known, each a choice among the books' quantities */
-  final case class Reading(target: String, known: Map[String, Quantity])
+  final case class Reading(target: String, known: Map[String, Quantity]):
+    def goal: Term = Term.of("find", Term.atom(target), Term.list(known.toVector.sortBy(_._1).map((n, q) =>
+      Term.of("=", Term.atom(n), Term.Num(q)))), Term.Var("Value", 0))
   def read[R[_]](names: Vector[String], question: String)(using In[Llm, R]): Reading ! R =
     val quoted = (names :+ "none").map(n => s"\"$n\"").mkString(",")
     val schema = "{\"type\":\"object\",\"properties\":{\"known\":{\"type\":\"array\",\"items\":{\"type\":\"object\"," +

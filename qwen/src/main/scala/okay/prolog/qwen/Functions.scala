@@ -37,7 +37,8 @@ final case class Finding(quantities: Vector[String]) extends Function:
         case other => other.render))) }.toEither.left.map(_ => "find wants target and known: [{name, value}]")
       .flatMap { (target, known) => for
           t <- quantity(target)
-          ks <- known.foldLeft[Either[String, Vector[Term]]](Right(Vector.empty))((acc, k) => for
+          // the asked quantity at another moment is not the asked one
+          ks <- known.filter(_._1 != target).foldLeft[Either[String, Vector[Term]]](Right(Vector.empty))((acc, k) => for
             all <- acc
             n <- quantity(k._1)
             q <- okay.calc.Quantity.parse(k._2).toRight(s"'${k._2}' is not a number with its unit")
@@ -106,7 +107,10 @@ object Functions:
         ". Leave out what is to be found.",
         Vector.tabulate(k.arity)(i => (if k.arity == 1 then "who" else s"arg${i + 1}") -> "a name"), all) }
     val quantities = rules.joined.quantities.map(_._1).distinct
-    Option.when(quantities.nonEmpty)(Finding(quantities)).toVector ++ solvers ++ asked
+    // several laws are asked through `find` alone: offered one by one, a model plans, and computes, by itself
+    val some = laws(rules)
+    if some.size < 2 then solvers ++ asked
+    else Finding(quantities) +: (solvers.filterNot(f => some(f.key)) ++ asked)
 
   /** what a model is told of an answer: what it is, what it rests on, and that an unknown is not a no */
   def said(goal: Term, a: Answers): String =
@@ -123,6 +127,27 @@ object Functions:
     "call a function, then say its answer in one short sentence, with the unit. If the functions say no or " +
     "not known, or none of them fits, say so."
 
+  /** A QUESTION ASKED OF A PROGRAM. Where several laws are, it is first read into `find` by a schema: what is asked and
+   * what is known, chosen among the quantities. Then the program's own words are the answer, and the model adds none.
+   * What the laws do not speak of is left to `converse` */
+  def ask[R[_]](program: Package, question: String)(using In[Llm, R]): (String, Vector[String]) ! R =
+    val names = program.rules.joined.quantities.map(_._1).distinct
+    if laws(program.rules).size < 2 then converse(program, question)
+    else Exam.read[R](names, question).flatMap(r =>
+      if r.target == "none" then converse(program, question)
+      else
+        val goal = r.goal
+        program.ask[R](goal)(Reader.holds[R](question)).map { a =>
+          val values = a.ways.map(_.values("Value")).collect { case Term.Num(q) => shown(q) }.distinct
+          val name = r.target.replace('_', ' ')
+          val text = values match
+            case Vector() => s"The program does not tell the $name: ${a.open.mkString("; ")}"
+            case Vector(v) => s"The $name is $v."
+            case more => s"The program gives more than one value for the $name: ${more.mkString(", ")}."
+          (text, Vector(s"$goal  =>  ${said(goal, a)}")) })
+
+  private def laws(rules: Rules): Set[Key] = rules.solvers.filter(_._2.solver.isInstanceOf[Formula]).keySet
+
   private final case class Done(name: String, arguments: Json, reply: String, goal: String)
   /** THE MODEL RUNS THE PROGRAM: it writes a call, the program answers, it goes on, `turns` at most. What the program
    * asks of the world on its way, the same model answers: a condition by the question's words */
@@ -135,13 +160,19 @@ object Functions:
       Llm.complete[R](Ask(messages, tools = functions.map(_.json), maxTokens = 300,
         sampling = Sampling(temperature = Some(0.0)))).flatMap { f =>
         // its own words are no answer of the program: once it is sent back
-        if f.reply.toolCalls.isEmpty && log.isEmpty && !sent then go(messages :+ msg("assistant", f.reply.content) :+
-          msg("user", "You have not asked the functions. Call the one that fits; if none does, say so."), left, log, true)
-        else if f.reply.toolCalls.isEmpty || left == 0 then pure[(String, Vector[String]), R]((f.reply.content.trim, log))
+        if f.reply.toolCalls.isEmpty && log.isEmpty && !sent then
+          val back = "You have not asked the functions. Call the one that fits; if none does, say so."
+          go(messages :+ msg("assistant", f.reply.content) :+ msg("user", back), left, log,
+            true)
+        else if f.reply.toolCalls.isEmpty || left == 0 then
+          pure[(String, Vector[String]), R]((f.reply.content.trim, log))
         else
           val asked = f.reply.toolCalls.toVector.foldLeft(pure[Vector[Done], R](Vector.empty))((acc, c) =>
-            acc.flatMap(all => functions.find(_.key.name == c.name).toRight(s"no function ${c.name}")
-              .flatMap(_.goal(c.arguments)) match
+            acc.flatMap(all => {
+              // one name may be of several predicates: the one the call fits
+              val tried = functions.filter(_.key.name == c.name).map(_.goal(c.arguments))
+              tried.find(_.isRight).orElse(tried.headOption).getOrElse(Left(s"no function ${c.name}"))
+            } match
               case Left(why) => pure(all :+ Done(c.name, c.arguments, why, c.name))
               case Right(g) => program.ask[R](g)(world).map(a =>
                 all :+ Done(c.name, c.arguments, said(g, a), g.toString))))

@@ -94,9 +94,9 @@ object Joined:
   /** a condition put into words, for whoever can answer it: a model, a person, a memory */
   def holds(what: String): Term = Term.of("holds", Term.Text(what))
 
-  /** A PROGRAM MADE READY TO BE JOINED, in the language itself: a law no example proves is used only where it is
-   * said to hold; an angle nobody gives is 0 where the directions are one; a change is the quantity where it begins from
-   * nothing. What two books call one thing is said besides, by `same` */
+  /** A PROGRAM MADE READY TO BE JOINED, in the language itself: a law no example proves is used only
+   * where it is said to hold; an angle nobody gives is 0 where the directions are one; a change is the quantity where
+   * it begins from nothing. What two books call one thing is said besides, by `same` */
   def ready(r: Rules): Rules =
     def words(d: Declared) = d.sign match
       case Term.Struct(_, _ :+ Term.Struct(_, Vector(Term.Text(f)))) => f

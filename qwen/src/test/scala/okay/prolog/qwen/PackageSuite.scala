@@ -92,6 +92,16 @@ class PackageSuite extends munit.FunSuite:
       Functions.converse[Llm](p, "How fast is the sled?")))
     assertEquals(talk("yes")._1, "value = 4 m/s")
     assert(talk("no")._1.startsWith("not known: speed is not found from"))
+    // a question is read by a schema, and the program's own words are the answer
+    def asked(reading: String) = run(Llm.fake[Llm, Pure, (String, Vector[String])](t =>
+      if t.startsWith("Read the question") then reading
+      else if t.contains("May it be taken") then "{\"why\":\"so\",\"answer\":\"yes\"}" else "none fits")(
+      Functions.ask[Llm](p, "How fast is the sled?")))
+    val known = "[{\"name\":\"force\",\"value\":\"100 N\"},{\"name\":\"way\",\"value\":\"4 m\"}," +
+      "{\"name\":\"speed\",\"value\":\"0 m/s\"},{\"name\":\"mass\",\"value\":\"50 kg\"}]"
+    assertEquals(asked(s"{\"known\":$known,\"target\":\"speed\"}")._1, "The speed is 4 m/s.")
+    assert(asked("{\"known\":[],\"target\":\"speed\"}")._1.startsWith("The program does not tell the speed"))
+    assertEquals(asked("{\"known\":[],\"target\":\"none\"}"), ("none fits", Vector.empty))
     // answered from its own head, it is sent back to the program, once
     val own = run(Llm.fake[Llm, Pure, (String, Vector[String])](t =>
       if t.startsWith("You have not asked") then call else if t.startsWith("value = ") then "4 m/s"
@@ -100,6 +110,7 @@ class PackageSuite extends munit.FunSuite:
     assertEquals((own._1, own._2.size), ("4 m/s", 1))
     assertEquals(run(Llm.fake[Llm, Pure, (String, Vector[String])](_ => "I guess")(
       Functions.converse[Llm](p, "How fast?"))), ("I guess", Vector.empty))
+    assertEquals(Functions.of(r).map(_.key.name), Vector("find"))
     val find = Functions.of(r).find(_.key.name == "find").get
     import okay.effects.json.Json
     assert(find.goal(Json.fromText("{\"target\":\"height\",\"known\":[]}")).left.exists(_.contains("no law speaks")))

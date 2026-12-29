@@ -174,8 +174,10 @@ config.json         the host; what is weights, what goes to the solver, and why
 ### Joining two books (*built*, in the language)
 
 Two books joined are **one program**: `join a.pl b.pl ab.pl` writes their laws, the `same` the model proposed, and the
-conditions, as text that a person may read and mend; `pack` makes the package for Qwen of it, where `find` is one of the
-functions, and a condition met on the way is put to the same model with the question's words. `Joined.ready` gives a law
+conditions, as text that a person may read and mend; `pack` makes the package for Qwen of it, where `find` is the one
+function for all the laws (offered one by one, a model planned and computed by itself). Even so, free to call or not, it left the program unasked
+in half of 26 questions, and some of its own answers were wrong. So `ask` first reads the question into `find` by a schema,
+and the program's words are the answer; and a condition met on the way is put to the same model with the question's words. `Joined.ready` gives a law
 no example proves the condition that it applies to what happens. What is exact in `find`:
 - a unit or a letter is refused as a quantity's name; `x_final - x_initial` is read as `change_in_x`;
 - two names met in one law are two quantities, and are not asked about;
@@ -251,6 +253,10 @@ Either book alone: 0 of 8 on set 2, 0 and 1 of 6 on set 1 (the badly made questi
 now sound but for that question. Why it is steadier is not known: names and conditions were put to the model in other
 words, once; another joining or reading may do worse. The sets have been seen by now: the next estimate needs new
 questions.
+
+**The packed program asked by `ask`**, all 26 questions, one run: of the 22 the books answer, 19 right, 2 with several
+values, 1 "does not tell", none wrong. Of the 4 they do not, the model answered 2 from its own head. One of these was
+not marked so, as it had called a function that has nothing to do with it.
 
 Next: a law's quote must speak of its values, not only of its left side; a law keeps its condition as the book says it;
 verdicts by several askings, with the split shown; exams run several times, reasons judged and not numbers only.
