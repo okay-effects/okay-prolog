@@ -75,6 +75,27 @@ class PackageSuite extends munit.FunSuite:
     assertEquals(call("Moby").map(_.toString), Right("breathes(moby, air)"))
   }
 
+  test("two books joined, packed and read back: a model calls find, and is asked of the condition it stands on") {
+    val r = Joined.ready(rules("""
+      :- solver(work(work:"J", force:"N", way:"m"), formula("work = force * way")) @ stated("w", "A").
+      :- solver(motion(energy:"J", mass:"kg", speed:"m/s"), formula("energy = 1/2 * mass * speed^2")) @ proved("e", "B").
+      :- same(work, energy) @ said("work is energy")."""))
+    val p = stored(pack(r.text))
+    assertEquals(p.rules, r)
+    val call = "<tool_call>\n{\"name\": \"find\", \"arguments\": {\"target\": \"speed\", \"known\": [" +
+      "{\"name\": \"force\", \"value\": \"100 N\"}, {\"name\": \"way\", \"value\": \"4 m\"}, " +
+      "{\"name\": \"mass\", \"value\": \"50 kg\"}]}}\n</tool_call>"
+    def talk(verdict: String) = run(Llm.fake[Llm, Pure, (String, Vector[String])](t =>
+      if t.contains("May it be taken") then s"{\"why\":\"so\",\"answer\":\"$verdict\"}"
+      else if t.startsWith("value = ") || t.startsWith("not known") then t.takeWhile(_ != '(') else call)(
+      Functions.converse[Llm](p, "How fast is the sled?")))
+    assertEquals(talk("yes")._1, "value = 4 m/s")
+    assert(talk("no")._1.startsWith("not known: speed is not found from"))
+    val find = Functions.of(r).find(_.key.name == "find").get
+    import okay.effects.json.Json
+    assert(find.goal(Json.fromText("{\"target\":\"height\",\"known\":[]}")).left.exists(_.contains("no law speaks")))
+  }
+
   test("a model runs the program: its call is answered, and it goes on") {
     val call = "<tool_call>\n{\"name\": \"speed\", \"arguments\": " +
       "{\"way\": \"36 km\", \"time\": \"2 h\"}}\n</tool_call>"

@@ -32,13 +32,7 @@ object Main:
       book.refused.foreach(r => println(s"% refused (${r.why}): ${r.sentence}"))
       Files.createDirectories(Path.of(out))
       Files.writeString(Path.of(out, "book.pl"), book.text)
-      Package.of(book.rules) match
-        case Left(why) => println(s"% no weights: $why"); sys.exit(1)
-        case Right(p) => hosts.foreach { (host, repo) =>
-          p.save(Path.of(out, host), host, tokenizer(repo))
-          println(s"% $out/$host: ${p.ground.atoms.size} facts and ${p.ground.rules.size} rules as weights, " +
-            s"${Files.size(Path.of(out, host, "model.safetensors")) / 1024} KB; " +
-            s"by the solver: ${p.ground.outside.keys.mkString(", ")}") }
+      pack(book.rules, out)
     case Vector("read", file, out) =>
       val book = Path.of(file).getFileName.toString.takeWhile(_ != '.')
       val passages = ("\n" + Files.readString(Path.of(file))).split("\n# ").toVector.drop(2)
@@ -49,49 +43,68 @@ object Main:
       Files.writeString(Path.of(out), made.text + made.refused.map(r =>
         s"% refused (${r.why}): ${r.sentence.replace("\n", " ")}\n").mkString)
     case Vector("join", a, b, out) =>
-      val as = run(Llm.on(model)(Exam.aliases[Llm](rules(a) ++ rules(b), println)))
-      Files.writeString(Path.of(out), as.map(al => s"${al.a}\t${al.b}\t${al.why.kind}\t${al.why.what}\n").mkString)
-    case Vector("exam", a, b, joined, questions) => exam(rules(a), rules(b), joined, questions)
+      val one = run(Llm.on(model)(Exam.join[Llm](rules(a) ++ rules(b), println)))
+      Files.writeString(Path.of(out), one.text)
+    case Vector("exam", a, b, joined, questions) => exam(rules(a), rules(b), rules(joined), questions)
+    case Vector("pack", program, out) => pack(rules(program), out)
     case Vector("ask", dir, question) =>
       val (answer, log) = run(Llm.on(model)(Functions.converse[Llm](loaded(dir), question)))
       log.foreach(l => println(s"  $l"))
       println(if log.isEmpty then s"(the model's own words, the program was not asked) $answer" else answer)
     case Vector("goal", dir, goal) =>
-      Parse.term(goal).fold(println, g => println(Functions.said(g, loaded(dir).answer(g))))
+      Parse.term(goal).fold(println, { g =>
+        val a = loaded(dir).answer(g)
+        println(Functions.said(g, a))
+        shown(a) })
     case _ =>
       println("compile <book.txt> <out dir> | ask <package dir> <question> | goal <package dir> <goal>")
       sys.exit(2)
+
+  private def pack(rules: Rules, out: String): Unit =
+    Package.of(rules) match
+      case Left(why) => println(s"% no weights: $why"); sys.exit(1)
+      case Right(p) => hosts.foreach { (host, repo) =>
+        p.save(Path.of(out, host), host, tokenizer(repo))
+        println(s"% $out/$host: ${p.ground.atoms.size} facts and ${p.ground.rules.size} rules as weights, " +
+          s"${Files.size(Path.of(out, host, "model.safetensors")) / 1024} KB; " +
+          s"by the solver: ${p.ground.outside.keys.mkString(", ")}") }
 
   private def rules(file: String): Rules = Rules.parse(Files.readString(Path.of(file))).fold(w => sys.error(w),
       identity)
   private def lines(file: String) = Files.readString(Path.of(file)).linesIterator.map(_.split("\t")).toVector
 
-  private def exam(a: Rules, b: Rules, joined: String, questions: String): Unit =
-    val as = lines(joined).map(l => Alias(l(0), l(1), Assumption(l(2), l(3))))
-    val runs = Vector("a" -> Joined(a, as), "b" -> Joined(b, as), "both, no names joined" -> Joined(a ++ b),
-      "both" -> Joined(a ++ b, as))
-    val names = Joined(a ++ b).quantities.map(_._1).distinct
-    val marks = lines(questions).map { q =>
-      val r = run(Llm.on(model)(Exam.read[Llm](names, q(2))))
+  /** the questions put to each book alone, to both with no names joined, and to the joined program */
+  private def exam(a: Rules, b: Rules, joined: Rules, questions: String): Unit =
+    val names = joined.same
+    val runs = Vector("a" -> Joined.ready(a).copy(same = names), "b" -> Joined.ready(b).copy(same = names),
+      "both, no names joined" -> Joined.ready(a ++ b).copy(same = Vector.empty), "both" -> joined)
+    val quantities = Joined(a ++ b).quantities.map(_._1).distinct
+    val marks = lines(questions).flatMap { q =>
+      val r = run(Llm.on(model)(Exam.read[Llm](quantities, q(2))))
       println(s"\n[${q(0)}, ${q(1)}] ${q(2)}")
       println(s"  asked ${r.target}, known ${r.known.map((n, v) => s"$n = ${Term.show(v)}").mkString(", ")}")
-      val none = (Vector.empty[(String, String, String)], Map.empty[Assumption, Boolean])
-      runs.foldLeft(none) { case ((done, before), (name, j)) =>
-        val (found, verdicts) = run(Llm.on(model)(Exam.answers[Llm](j, r, q(2), before)))
+      val none = (Vector.empty[(String, String, String)], Map.empty: Exam.Told)
+      runs.foldLeft(none) { case ((done, before), (name, program)) =>
+        val (told, answers) = run(Llm.on(model)(Exam.answer(program, r, q(2), before)))
+        val values = answers.ways.map(_.values("Value")).collect { case Term.Num(v) => v }
         val right = okay.calc.Quantity.parse(q(1))
         def is(x: okay.calc.Quantity, y: okay.calc.Quantity) = x.dim == y.dim &&
           (x.value - y.value).toBigDecimal.abs <= x.value.toBigDecimal.abs * BigDecimal("0.01")
-        val mark = if found.isEmpty then "none" else if found.size > 1 then "several"
-          else if right.exists(is(_, found.head.value)) then "right" else "wrong"
+        val mark = if values.isEmpty then "none" else if values.size > 1 then
+            if right.exists(x => values.exists(is(x, _))) then "several, the right one among them" else "several"
+          else if right.exists(is(_, values.head)) then "right" else "wrong"
         println(s"  $name: $mark")
-        found.foreach { f =>
-          println(s"    ${f.steps.mkString("; ")}")
-          val trust = f.because.filter(_.kind != "stated")
-          if trust.nonEmpty then println(s"      on trust: ${trust.mkString("; ")}") }
-        (done :+ (q(0), name, mark), verdicts) }._1 }.flatten
+        shown(answers)
+        (done :+ (q(0), name, mark), told) }._1 }
     println()
     for (need, name) <- marks.map(m => (m._1, m._2)).distinct do
       val counts = marks.filter(m => m._1 == need && m._2 == name).groupBy(_._3).map((k, v) => s"${v.size} $k")
       println(s"needs $need, run on $name: ${counts.mkString(", ")}")
+
+  /** the steps of each way and its conditions, for a person */
+  private def shown(a: Answers): Unit = a.ways.filter(_.steps.nonEmpty).foreach { w =>
+    println(s"    ${w.steps.mkString("; ")}")
+    val trust = w.because.filter(_.kind == "said")
+    if trust.nonEmpty then println(s"      on trust: ${trust.map(_.what).mkString("; ")}") }
 
   private def loaded(dir: String): Package = Package.load(Path.of(dir)).fold(w => sys.error(w), identity)

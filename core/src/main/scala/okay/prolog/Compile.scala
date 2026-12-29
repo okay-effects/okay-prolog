@@ -73,7 +73,8 @@ object Compile:
           yield Item.Worked(inner, quote)
         else Rules.read(Term.of("@", inner, Source(kind, quote, p.book).term)).flatMap(r =>
           for
-            _ <- check(r.handlers.isEmpty && r.effects.isEmpty && r.meanings.paths.isEmpty,
+            _ <- check(r.handlers.isEmpty && r.effects.isEmpty && r.meanings.paths.isEmpty && r.same.isEmpty &&
+                r.defaults.isEmpty,
               "a book states clauses and solvers only")
             _ <- r.clauses.flatMap(c => c.head.vars.diff(found(c.body))).headOption
               .map(v => s"$v of the head is not found by the body").toLeft(())
@@ -163,7 +164,7 @@ object Compile:
     val marked = rules.copy(clauses = rules.clauses.map(c =>
       if c.body == Term.atom("true") then c else c.copy(from = mark(c.from))),
       solvers = rules.solvers.map((k, d) => k -> d.copy(from = mark(d.from))))
-    val asked = marked.clauses.flatMap(c => goals(c.body)).distinct
+    val asked = (marked.clauses.map(_.body) ++ marked.solvers.values.flatMap(_.when)).flatMap(goals).distinct
     Book(marked, judged.map(_._1), refused, asked.filterNot(k => Solve.words(k) || marked.byKey.contains(k) ||
       marked.solvers.contains(k) || marked.effects.contains(k)))
 

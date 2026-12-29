@@ -3,6 +3,7 @@ package okay.prolog.qwen
 import okay.effects.json.Json
 import okay.llm.qwen.{Safetensors, Tokenizer}
 import okay.prolog.*
+import okay.scala3.*
 import java.nio.file.{Files, Path}
 
 /**
@@ -26,6 +27,10 @@ final case class Package(rules: Rules, ground: Ground, block: Option[Block]):
       got.copy(ways = got.ways.map(w => w.copy(because = rests(w))),
         open = if all.keys.exists(Package.key(_) == Key(g.name, g.args.size)) then got.open else Vector.empty)
     case _ => Solve.alone(rules, goal)
+  /** the same, what is asked of the world answered by `world` */
+  def ask[Rest[_]](goal: Term)(world: Worlds.Handles[Rest]): Answers ! Rest = goal match
+    case g: Term.Struct if ground.atoms.exists(Package.key(_) == Key(g.name, g.args.size)) => pure(answer(goal))
+    case _ => Solve.ask[Rest](rules, goal)(Worlds.all[Rest](world))
   private def fill(t: Term, at: Map[String, Term]): Term = t match
     case Term.Var(n, _) => at.getOrElse(n, t)
     case Term.Struct(n, args) => Term.Struct(n, args.map(fill(_, at)))

@@ -1,6 +1,6 @@
 package okay.prolog
 
-import okay.calc.Quantity
+import okay.scala3.*
 
 class JoinSuite extends munit.FunSuite:
   private def rules(s: String): Rules = Rules.parse(s).fold(w => fail(w), identity)
@@ -9,24 +9,120 @@ class JoinSuite extends munit.FunSuite:
   private val b = rules("""
     :- solver(motion(energy:"J", mass:"kg", speed:"m/s"),
       formula("energy = 1/2 * mass * speed^2")) @ proved("e", "B").""")
-  private val known = Map("force" -> "100 N", "way" -> "4 m", "mass" -> "50 kg").map((n, q) =>
-      n -> Quantity.parse(q).get)
-  private val same = Alias("work", "energy", Assumption("said", "work is energy"))
+  private val same = rules(""":- same(work, energy) @ said("work is energy").""")
+  private val push = "force = 100[N], way = 4[m]"
+
+  /** the goal asked, `yes` the conditions the world grants, `no` those it denies; the rest nobody answers */
+  private def ask(r: Rules, goal: String, yes: Set[String] = Set.empty, no: Set[String] = Set.empty,
+      asked: String => Unit = _ => ()): Answers =
+    run(Solve.ask[Pure](r, Parse.term(goal).fold(w => fail(w), identity))((g, _) => g match
+      case Term.Struct("holds", Vector(Term.Text(c))) =>
+        asked(c)
+        pure(if yes(c) then World.Reply.of(g) else if no(c) then World.Reply(Vector.empty)
+          else World.Reply.unknown(s"nobody knows whether $c"))
+      case _ => pure(World.Reply.unknown("nobody"))))
+  private def values(a: Answers) = a.ways.map(w => Term.show(w.values("V"), 999)).toSet
 
   test("what neither book gives alone, both give, once their names meet; and it says from where and on what trust") {
-    for (r, as) <- Vector((a, Vector(same)), (b, Vector(same)), (a ++ b, Vector.empty)) do
-      assertEquals(Joined(r, as).find("speed", known), Vector.empty)
-    val f = Joined(a ++ b, Vector(same)).find("speed", known).head
-    assertEquals(Term.show(f.value), "4[m/s]")
-    assertEquals(f.books, Set("A", "B"))
-    assertEquals(f.because, Vector(Assumption("stated", "w"), Assumption("said", "work is energy")))
-    assertEquals(f.steps.size, 3)
+    val goal = s"find(speed, [$push, mass = 50[kg]], V)"
+    for r <- Vector(a ++ same, b ++ same, a ++ b) do
+      val none = ask(r, goal)
+      assertEquals((none.verdict, none.open), (Verdict.Unknown, Vector("speed is not found from force, mass, way")))
+    val got = ask(a ++ b ++ same, goal)
+    assertEquals(values(got), Set("4[m/s]"))
+    assertEquals(got.ways.head.quotes.map(_.book).toSet, Set("A", "B", ""))
+    assertEquals(got.ways.head.because.filter(_.kind != "rounded"),
+      Vector(Assumption("stated", "w"), Assumption("said", "work is energy")))
+  }
+
+  test("a program with conditions, names and defaults, printed, reads back the same") {
+    val r = rules("""
+      :- effect(holds/1, said).
+      :- solver(loss(loss:"J", energy:"J"), formula("loss = -1 * energy")) when holds("all is lost") @ stated("l", "C").
+      :- same(loss, work) when (holds("a"), not holds("b")).
+      :- default(angle = 0) when holds("one direction") @ said("d").
+      :- default(gravity = 9.8[m/s^2]).
+      dry(X) :- stone(X) when not rain @ stated("a stone is dry when it does not rain").
+      goes(X) when green(X).
+    """)
+    assertEquals(rules(r.text), r)
+    assertEquals(r.clauses.map(_.body.toString), Vector("not rain, stone(X)", "green(X)"))
+    assert(Rules.parse(":- effect(p/1, said) when q.").isLeft)
+    assert(Rules.parse(":- same(x, y) when q(Z).").isLeft)
+  }
+
+  private val lossy = a ++ b ++ same ++ rules("""
+    :- effect(holds/1, said).
+    :- solver(loss(loss:"J", energy:"J"), formula("loss = -1 * energy")) @ proved("l", "C").
+    :- same(loss, work) when holds("all is lost").""")
+  test("a condition is a goal: granted, denied or not known, it decides what is used, and is asked once") {
+    val goal = s"find(energy, [$push], V)"
+    val count = scala.collection.mutable.Buffer.empty[String]
+    val granted = ask(lossy, goal, yes = Set("all is lost"), asked = count += _)
+    assertEquals(values(granted), Set("400[J]", "-400[J]"))
+    assertEquals(count.toVector, Vector("all is lost"))
+    assert(granted.ways.exists(_.because.exists(b => b.kind == "said" && b.what.contains("all is lost"))))
+    val denied = ask(lossy, goal, no = Set("all is lost"))
+    assertEquals((values(denied), denied.open), (Set("400[J]"), Vector.empty))
+    // nobody knows: not used, and said
+    val open = ask(lossy, goal)
+    assertEquals((values(open), open.open), (Set("400[J]"), Vector("nobody knows whether all is lost")))
+  }
+
+  test("a way whose condition fails gives place to another way to the same value") {
+    val r = rules("""
+      :- effect(holds/1, said).
+      :- same(x, y) when holds("short").
+      :- same(x, z).
+      :- same(z, y).
+      :- solver(p(y:"m", w:"m"), formula("w = 2 * y")).
+      :- solver(q(z:"m", u:"m"), formula("u = 3 * z")).""")
+    assertEquals(values(ask(r, "find(w, [x = 1[m]], V)", no = Set("short"))), Set("2[m]"))
+  }
+
+  test("conditions are answered by the program's own clauses and handlers too, and a law alone keeps its condition") {
+    val r = rules("""
+      :- effect(holds/1, said).
+      :- solver(fall(way:"m", speed:"m/s", time:"s"), formula("way = speed * time")) when steady.
+      steady :- holds("the speed does not change").
+      calm:holds(C).""")
+    for goal <- Vector("find(way, [speed = 2[m/s], time = 3[s]], V)", "fall(V, 2[m/s], 3[s])") do
+      assertEquals(ask(r, goal).verdict, Verdict.Unknown, goal)
+      assertEquals(ask(r, goal, no = Set("the speed does not change")).ways, Vector.empty, goal)
+      assertEquals(ask(r, goal, yes = Set("the speed does not change")).verdict, Verdict.Assuming, goal)
+      val calm = ask(r, s"with(calm, $goal)")
+      assertEquals((calm.verdict, values(calm)), (Verdict.Proved, Set("6[m]")), goal)
+  }
+
+  test("a value asked of: the one found, or no; and what is not said rightly is not a no") {
+    assertEquals(ask(a, s"find(work, [$push], 400[J])").verdict, Verdict.Assuming)
+    assertEquals(ask(a, s"find(work, [$push], 401[J])").ways.head.because.map(_.kind), Vector("stated", "rounded"))
+    assertEquals(ask(a, s"find(work, [$push], 500[J])").verdict, Verdict.No)
+    for g <- Vector("find(X, [], V)", "find(work, [force = Y], V)", "find(work, known, V)",
+        "find(work, [way = 1[m], way = 2[m]], V)") do assertEquals(ask(a, g).verdict, Verdict.Unknown, g)
+  }
+
+  test("find is a goal among goals: in a clause, over facts, under findall") {
+    val r = a ++ rules("""
+      box(small, 2[N]). box(big, 5[N]).
+      effort(B, V) :- box(B, F), find(work, [force = F, way = 10[m]], V).""")
+    assertEquals(ask(r, "findall(V, effort(B, V), L)").ways.map(_.values("L").toString), Vector("[20[J], 50[J]]"))
+  }
+
+  test("near names meet by their bits only when asked, and say so") {
+    val r = a ++ b ++ rules(""":- meaning(work, "0110"). :- meaning(energy, "0111").""")
+    val goal = s"find(energy, [$push], V)"
+    assertEquals(ask(r, goal).verdict, Verdict.Unknown)
+    val got = ask(r, s"near(3, $goal)")
+    assertEquals(values(got), Set("400[J]"))
+    assertEquals(got.ways.head.because.map(_.kind), Vector("stated", "near"))
+    assertEquals(ask(r, s"near(4, $goal)").verdict, Verdict.Unknown)
   }
 
   test("two books that disagree are both heard") {
     val c = rules(""":- solver(push(work:"J", force:"N", way:"m"),
       formula("work = 2 * force * way")) @ stated("x", "C").""")
-    assertEquals(Joined(a ++ c).find("work", known).map(f => Term.show(f.value)).toSet, Set("400[J]", "800[J]"))
+    assertEquals(values(ask(a ++ c, s"find(work, [$push], V)")), Set("400[J]", "800[J]"))
   }
 
   test("two laws of one quantity are both kept, the same law once") {
@@ -44,29 +140,17 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(Joined.candidates(a ++ b ++ c), Vector.empty)
   }
 
-  test("a chain that gives one quantity two values is no answer, and what is denied is not used") {
-    val c = rules(""":- solver(loss(loss:"J", energy:"J"), formula("loss = -1 * energy")) @ stated("l", "C").""")
-    val loss = Alias("loss", "work", Assumption("if", "all is lost"))
-    val j = Joined(a ++ b ++ c, Vector(same, loss))
-    val all = j.find("energy", known - "mass")
-    assertEquals(all.map(f => Term.show(f.value)).toSet, Set("400[J]", "-400[J]"))
-    assertEquals(j.find("energy", known - "mass", denied = Set(loss.why)).map(f => Term.show(f.value)),
-        Vector("400[J]"))
-    assert(all.forall(f => f.at.values.map(Term.show).toSet.size <= 4))
-  }
-
-  test("an angle no question gives is supposed 0, and says so; given or denied, it is not") {
-    val r = rules(""":- solver(work(work:"J", force:"N", way:"m", angle:"1"),
-      formula("work = force * way * cos(angle)")).""")
-    val some = known - "mass"
-    val f = Joined(r).find("work", some)
-    assertEquals(f.map(x => Term.show(x.value)), Vector("400[J]"))
-    assertEquals(f.head.because.map(_.kind), Vector("if"))
-    assertEquals(Joined(r).find("work", some, denied = f.head.because.toSet), Vector.empty)
-    assertEquals(Joined(r).find("work", some + ("angle" -> Quantity.parse("0").get)).head.because, Vector.empty)
-  }
-
-  test("a change is the quantity itself where it begins from nothing") {
-    val c = rules(""":- solver(work(work:"J", change_in_energy:"J"), formula("work = change_in_energy")).""")
-    assertEquals(Joined.changes(b ++ c).map(x => (x.a, x.b, x.why.kind)), Vector(("change_in_energy", "energy", "if")))
+  test("made ready: laws no example proves, angles and changes get their conditions, in the program's own text") {
+    val r = Joined.ready(b ++ rules("""
+      :- solver(work(work:"J", force:"N", way:"m", angle:"1"), formula("work = force * way * cos(angle)")) @ stated("w").
+      :- solver(gain(work:"J", change_in_energy:"J"), formula("work = change_in_energy")) @ stated("g")."""))
+    assertEquals(rules(r.text), r)
+    assertEquals(r.solvers.values.filter(_.when.isEmpty).map(_.from.get.quote).toVector, Vector("e"))
+    val conditions = (r.solvers.values.flatMap(_.when) ++ r.same.flatMap(_.when) ++ r.defaults.flatMap(_.when))
+      .collect { case Term.Struct("holds", Vector(Term.Text(c))) => c }.toSet
+    assertEquals(conditions.size, 4)
+    val goal = s"find(speed, [$push, mass = 50[kg]], V)"
+    assertEquals(values(ask(r, goal, yes = conditions)), Set("4[m/s]"))
+    for c <- conditions do assertEquals(ask(r, goal, yes = conditions - c, no = Set(c)).verdict, Verdict.Unknown, c)
+    assertEquals(values(ask(r, s"find(work, [$push, angle = 0], V)", yes = conditions)), Set("400[J]"))
   }

@@ -3,11 +3,51 @@ package okay.prolog.qwen
 import okay.effects.json.Json
 import okay.llm.{Ask, Llm, Sampling}
 import okay.prolog.*
+import okay.prolog.llm.Reader
 import okay.scala3.*
+
+/** what a model may call, and the goal its call is */
+trait Function:
+  def key: Key
+  def json: Json
+  def goal(arguments: Json): Either[String, Term]
+
+/** `find` AS A FUNCTION: the asked and the known are chosen among the quantities the laws speak of */
+final case class Finding(quantities: Vector[String]) extends Function:
+  val key: Key = Key("find", 3)
+  def json: Json =
+    val name = Json.obj("type" -> Json.Str("string"), "enum" -> Json.Arr(quantities.map(Json.Str(_))))
+    Json.obj("type" -> Json.Str("function"), "function" -> Json.obj("name" -> Json.Str("find"),
+      "description" -> Json.Str("Finds a quantity from those known, by as many of the laws as it takes. " +
+        "Give every value the question tells."),
+      "parameters" -> Json.obj("type" -> Json.Str("object"), "properties" -> Json.obj("target" -> name,
+        "known" -> Json.obj("type" -> Json.Str("array"), "items" -> Json.obj("type" -> Json.Str("object"),
+          "properties" -> Json.obj("name" -> name, "value" -> Json.obj("type" -> Json.Str("string"),
+            "description" -> Json.Str("a number with its unit, as 5 kg"))),
+          "required" -> Json.Arr(Vector(Json.Str("name"), Json.Str("value")))))),
+        "required" -> Json.Arr(Vector(Json.Str("target"), Json.Str("known"))))))
+  def goal(arguments: Json): Either[String, Term] =
+    def quantity(n: String) = Either.cond(quantities.contains(n), Term.atom(n),
+      s"no law speaks of '$n'; they speak of: ${quantities.mkString(", ")}")
+    scala.util.Try {
+      // some templates give a list as its text
+      val known = arguments("known") match { case Json.Str(s) => Json.fromText(s); case other => other }
+      (arguments("target").string, known.list.toVector.map(k => k("name").string -> (k("value") match
+        case Json.Str(s) => s
+        case other => other.render))) }.toEither.left.map(_ => "find wants target and known: [{name, value}]")
+      .flatMap { (target, known) => for
+          t <- quantity(target)
+          ks <- known.foldLeft[Either[String, Vector[Term]]](Right(Vector.empty))((acc, k) => for
+            all <- acc
+            n <- quantity(k._1)
+            q <- okay.calc.Quantity.parse(k._2).toRight(s"'${k._2}' is not a number with its unit")
+          yield all :+ Term.of("=", n, Term.Num(q)))
+        yield Term.of("find", t, Term.list(ks), Term.Var("Value", 0)) }
 
 /** A PREDICATE AS A FUNCTION a model may call: its places by name; one left out is what is asked for. A name is chosen
  * among the program's: one it does not have is refused, for "no" would be a false answer to it */
-final case class Function(key: Key, about: String, places: Vector[(String, String)], names: Vector[String]):
+final case class Predicate(key: Key, about: String, places: Vector[(String, String)], names: Vector[String])
+    extends Function:
   def json: Json = Json.obj("type" -> Json.Str("function"), "function" -> Json.obj(
     "name" -> Json.Str(key.name), "description" -> Json.Str(about),
     "parameters" -> Json.obj("type" -> Json.Str("object"),
@@ -55,16 +95,17 @@ object Functions:
         case Term.Struct("solver", Vector(Term.Struct(_, args), _)) => args.collect {
           case Term.Struct(":", Vector(Term.Struct(n, _), Term.Text(u))) => n -> s"a number with its unit, as 5 $u" }
         case _ => Vector.empty
-      Function(k, d.from.fold("Computes the one value left out.")(s => s"${s.quote}. Computes the one value left out."),
+      Predicate(k, d.from.fold("Computes the one value left out.")(s => s"${s.quote}. Computes the one value left out."),
         places, Vector.empty))
     val asked = rules.clauses.map(_.key).distinct.map { k =>
       val cs = rules.byKey(k)
       val known = cs.filter(_.body == Term.atom("true")).map(_.head).take(3)
-      Function(k, (cs.flatMap(_.from).map(_.quote).distinct.take(2).mkString(". ") +
+      Predicate(k, (cs.flatMap(_.from).map(_.quote).distinct.take(2).mkString(". ") +
         (if known.isEmpty then "" else s". Known: ${known.mkString(", ")}")).stripPrefix(". ") +
         ". Leave out what is to be found.",
         Vector.tabulate(k.arity)(i => (if k.arity == 1 then "who" else s"arg${i + 1}") -> "a name"), all) }
-    solvers ++ asked
+    val quantities = rules.joined.quantities.map(_._1).distinct
+    Option.when(quantities.nonEmpty)(Finding(quantities)).toVector ++ solvers ++ asked
 
   /** what a model is told of an answer: what it is, what it rests on, and that an unknown is not a no */
   def said(goal: Term, a: Answers): String =
@@ -81,25 +122,31 @@ object Functions:
     "call a function, then say its answer in one short sentence, with the unit. If the functions say no or " +
     "not known, or none of them fits, say so."
 
-  /** THE MODEL RUNS THE PROGRAM: it writes a call, the program answers, it goes on, `turns` at most */
+  private final case class Done(name: String, arguments: Json, reply: String, goal: String)
+  /** THE MODEL RUNS THE PROGRAM: it writes a call, the program answers, it goes on, `turns` at most. What the program
+   * asks of the world on its way, the same model answers: a condition by the question's words */
   def converse[R[_]](program: Package, question: String, turns: Int = 6)(
       using In[Llm, R]): (String, Vector[String]) ! R =
     val functions = of(program.rules)
+    val world: Worlds.Handles[R] = Reader.holds[R](question).orElse(Reader.world[R])
     def msg(role: String, text: String) = Json.obj("role" -> Json.Str(role), "content" -> Json.Str(text))
     def go(messages: Vector[Json], left: Int, log: Vector[String]): (String, Vector[String]) ! R =
       Llm.complete[R](Ask(messages, tools = functions.map(_.json), maxTokens = 300,
         sampling = Sampling(temperature = Some(0.0)))).flatMap { f =>
         if f.reply.toolCalls.isEmpty || left == 0 then pure[(String, Vector[String]), R]((f.reply.content.trim, log))
         else
-          val done = f.reply.toolCalls.map { c =>
-            val goal = functions.find(_.key.name == c.name).toRight(s"no function ${c.name}")
-              .flatMap(_.goal(c.arguments))
-            (c, goal.fold(identity, g => said(g, program.answer(g))), goal.fold(_ => c.name, _.toString)) }
-          val calls = Json.obj("role" -> Json.Str("assistant"), "content" -> Json.Str(f.reply.content),
-            "tool_calls" -> Json.Arr(done.zipWithIndex.map { case ((c, _, _), i) => Json.obj(
-              "id" -> Json.Str(s"call_${log.size + i}"), "type" -> Json.Str("function"), "function" -> Json.obj(
-                "name" -> Json.Str(c.name), "arguments" -> c.arguments)) }))
-          val replies = done.zipWithIndex.map { case ((_, text, _), i) => Json.obj("role" -> Json.Str("tool"),
-            "tool_call_id" -> Json.Str(s"call_${log.size + i}"), "content" -> Json.Str(text)) }
-          go((messages :+ calls) ++ replies, left - 1, log ++ done.map((_, text, g) => s"$g  =>  $text")) }
+          val asked = f.reply.toolCalls.toVector.foldLeft(pure[Vector[Done], R](Vector.empty))((acc, c) =>
+            acc.flatMap(all => functions.find(_.key.name == c.name).toRight(s"no function ${c.name}")
+              .flatMap(_.goal(c.arguments)) match
+              case Left(why) => pure(all :+ Done(c.name, c.arguments, why, c.name))
+              case Right(g) => program.ask[R](g)(world).map(a =>
+                all :+ Done(c.name, c.arguments, said(g, a), g.toString))))
+          asked.flatMap { done =>
+            val calls = Json.obj("role" -> Json.Str("assistant"), "content" -> Json.Str(f.reply.content),
+              "tool_calls" -> Json.Arr(done.zipWithIndex.map((d, i) => Json.obj(
+                "id" -> Json.Str(s"call_${log.size + i}"), "type" -> Json.Str("function"), "function" -> Json.obj(
+                  "name" -> Json.Str(d.name), "arguments" -> d.arguments)))))
+            val replies = done.zipWithIndex.map((d, i) => Json.obj("role" -> Json.Str("tool"),
+              "tool_call_id" -> Json.Str(s"call_${log.size + i}"), "content" -> Json.Str(d.reply)))
+            go((messages :+ calls) ++ replies, left - 1, log ++ done.map(d => s"${d.goal}  =>  ${d.reply}")) } }
     go(Vector(msg("system", rule), msg("user", question)), turns, Vector.empty)

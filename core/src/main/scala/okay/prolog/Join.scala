@@ -2,91 +2,117 @@ package okay.prolog
 
 import okay.calc.{Dim, Quantity}
 
-/** ONE QUANTITY UNDER TWO NAMES, in two books or in one: `from` may be put for `to`, on what is said by `why` */
-final case class Alias(a: String, b: String, why: Assumption)
-
-/** a value found: what it is, by which steps, from which books, on what trust */
-final case class Found(value: Quantity, steps: Vector[String], sources: Vector[Source], because: Vector[Assumption],
-    at: Map[(String, Dim), Quantity] = Map.empty):
-  def books: Set[String] = sources.map(_.book).toSet
+/** a value found: what it is, by which steps, from which books, on what trust, and under which conditions */
+final case class Found(value: Quantity, steps: Vector[String] = Vector.empty, sources: Vector[Source] = Vector.empty,
+    when: Vector[Term] = Vector.empty, at: Map[(String, Dim), Quantity] = Map.empty):
+  def books: Set[String] = sources.map(_.book).toSet.filter(_.nonEmpty)
 
 /**
- * SOLVERS JOINED BY THE QUANTITIES THEY SHARE: from the values known, each solver that lacks one gives it, until the
- * one asked is there. Two solvers meet where a value has the same name and dimension in both, or by an `Alias`. Nobody
- * writes the plan: it is what the books allow. A chain that gives one quantity two values contradicts what it stands
- * on,
- * and is no answer.
+ * WHAT `find` GOES BY: the laws of a program joined by the quantities they share. From the values known, each law that
+ * lacks one gives it, until the one asked is there. Two laws meet where a value has the same name and dimension in
+ * both, or by a `same`. Nobody writes the plan: it is what the program allows. A chain that gives one quantity two
+ * values contradicts what it stands on, and is no answer. Conditions are only collected here: the engine asks them.
  */
-final class Joined(val rules: Rules, aliases: Vector[Alias] = Vector.empty):
-  private final case class Law(name: String, places: Vector[(String, Dim)], solver: Solver, from: Option[Source])
+final class Joined(val rules: Rules):
+  private final case class Law(name: String, places: Vector[(String, Dim)], solver: Solver, by: Declared)
   private val laws: Vector[Law] = rules.solvers.toVector.sortBy(_._1.toString).flatMap { (k, d) => d.solver match
-    case f: Formula => Some(Law(k.name, f.places, f, d.from))
+    case f: Formula => Some(Law(k.name, f.places, f, d))
     case _          => None }
-  /** each quantity the books speak of, with its dimension */
+  /** each quantity the laws speak of, with its dimension */
   val quantities: Vector[(String, Dim)] = laws.flatMap(_.places).distinct.sortBy(_._1)
 
-  /** the ways to `target`, the shortest first: more than one value is a disagreement, and all are given */
-  def find(target: String, known: Map[String, Quantity], rounds: Int = 6,
-      denied: Set[Assumption] = Set.empty): Vector[Found] =
-    val held = laws.filterNot(_.from.exists(s => denied(Assumption(s.kind, s.quote))))
-    val names = aliases.filterNot(al => denied(al.why))
+  /** the ways to `target`, the shortest first: more than one value is a disagreement, and all are given. What stands on
+   * a condition of `denied` is not used. `nearly`: names taken for one another besides the program's own */
+  def find(target: String, known: Map[String, Quantity], denied: Set[Term] = Set.empty,
+      nearly: Vector[Same] = Vector.empty): Vector[Found] = ways(target, known, denied, nearly)._1
+
+  /** and whether these are all there are */
+  def ways(target: String, known: Map[String, Quantity], denied: Set[Term], nearly: Vector[Same],
+      rounds: Int = 6): (Vector[Found], Boolean) =
     type Have = Map[(String, Dim), Vector[Found]]
-    val zero = Quantity.parse("0").get
-    val supposed: Have = laws.flatMap(l => Joined.angles(l.solver)).distinct.filterNot(known.contains).flatMap { n =>
-      val why = Assumption("if", s"$n is 0: the two directions are one")
-      Option.when(!denied(why))((n, Dim.none) -> Vector(Found(zero, Vector(s"$n is taken to be 0"), Vector.empty,
-          Vector(why))))
-    }.toMap
-    val start: Have = supposed ++
-      known.map((n, q) => (n, q.dim) -> Vector(Found(q, Vector.empty, Vector.empty, Vector.empty)))
+    var whole = true
+    def holds(when: Option[Term]) = !when.exists(denied)
+    val held = laws.filter(l => holds(l.by.when))
+    val names = (rules.same ++ nearly).filter(s => holds(s.when))
     val told = known.map((n, q) => (n, q.dim) -> q)
+    val usual = rules.defaults.filter(d => holds(d.when) && !known.contains(d.name)).map(d =>
+      (d.name, d.value.dim) -> Found(d.value, Vector(s"${d.name} is taken to be ${Term.show(d.value)}"),
+        d.from.toVector, d.when.toVector, told.updated((d.name, d.value.dim), d.value)))
+    val start: Have = usual.groupMap(_._1)(_._2) ++ told.map((k, q) => k -> Vector(Found(q)))
     /** the values of several chains together, if they agree */
     def together(all: Iterable[((String, Dim), Quantity)]): Option[Map[(String, Dim), Quantity]] =
-      all.foldLeft(Option(told)) { case (m, (k, q)) => m.filter(_.get(k).forall(near(_, q))).map(_.updated(k, q)) }
-    val given_ = start.keySet
+      all.foldLeft(Option(told)) { case (m, (k, q)) =>
+        m.filter(_.get(k).forall(Joined.near(_, q))).map(_.updated(k, q)) }
     /** a value found again by another way is kept only if it is another value */
     def add(have: Have, at: (String, Dim), f: Found): Have =
       val old = have.getOrElse(at, Vector.empty)
-      if given_(at) || old.size >= 4 || old.exists(o => near(o.value, f.value)) then have else have.updated(at,
-          old :+ f)
+      if told.contains(at) || old.exists(o => Joined.near(o.value, f.value)) then have
+      else if old.size >= 4 then { whole = false; have }
+      else have.updated(at, old :+ f)
+    // the one asked may be known only under another name
+    def spoken(q: (String, Dim)) = quantities.contains(q) || (q._1 == target && !quantities.exists(_._1 == target))
     def round(have: Have): Have =
-      val renamed = names.flatMap(al => Vector((al.a, al.b), (al.b, al.a)).flatMap((x, y) =>
-        have.toVector.filter(_._1._1 == x).flatMap { case ((_, d), fs) =>
-          if !quantities.contains((y, d)) then Vector.empty
-          else fs.flatMap(f => together(f.at.toVector :+ ((y, d) -> f.value)).map(at => (y, d) -> f.copy(at = at,
-            steps = f.steps :+ s"$y is taken to be $x",
-            because = (f.because :+ al.why).distinct))) }))
+      val renamed = names.flatMap(s => Vector((s.a, s.b), (s.b, s.a)).flatMap((x, y) =>
+        have.toVector.filter((q, _) => q._1 == x && spoken((y, q._2))).flatMap { case ((_, d), fs) =>
+          fs.flatMap(f => together(f.at.toVector :+ ((y, d) -> f.value)).map(at => (y, d) -> f.copy(at = at,
+            steps = f.steps :+ s"$y is taken to be $x", sources = (f.sources ++ s.from).distinct,
+            when = (f.when ++ s.when).distinct))) }))
       val solved = held.flatMap(l => l.places.indices.flatMap { i =>
         val others = l.places.indices.filter(_ != i).map(l.places)
         val ways = others.foldLeft(Vector(Map.empty[(String, Dim), Found]))((ws, p) =>
           ws.flatMap(w => have.getOrElse(p, Vector.empty).map(f => w.updated(p, f))))
         ways.flatMap { w =>
           val args = l.places.map(p => w.get(p).fold(Term.Var("X", 0))(f => Term.Num(f.value)))
+          val by = w.values.toVector
           l.solver.answer(args).toOption.toVector.flatten.flatMap(s => s.args(i) match
-            case Term.Num(q) =>
-              val from = l.from.toVector
-              together(w.values.flatMap(_.at).toVector :+ (l.places(i) -> q)).map(at => l.places(i) -> Found(q,
-                  (w.values.flatMap(_.steps).toVector :+
-                s"${l.places(i)._1} = ${Term.show(q)} by ${l.name}").distinct,
-                (w.values.flatMap(_.sources).toVector ++ from).distinct,
-                (w.values.flatMap(_.because).toVector ++ from.filter(_.kind != "proved")
-                  .map(s => Assumption(s.kind, s.quote))).distinct, at))
+            case Term.Num(q) => together(by.flatMap(_.at) :+ (l.places(i) -> q)).map(at => l.places(i) -> Found(q,
+              (by.flatMap(_.steps) :+ s"${l.places(i)._1} = ${Term.show(q)} by ${l.name}").distinct,
+              (by.flatMap(_.sources) ++ l.by.from ++
+                Option.when(s.rounded)(Source("rounded", s"${l.name}, its numbers to a few digits"))).distinct,
+              (by.flatMap(_.when) ++ l.by.when).distinct, at))
             case _ => None) }
       })
       (renamed ++ solved).foldLeft(have) { case (h, (at, f)) => add(h, at, f) }
     def go(have: Have, left: Int): Have =
-      if left == 0 then have else { val next = round(have); if next == have then have else go(next, left - 1) }
-    go(start, rounds).toVector.filter(_._1._1 == target).flatMap(_._2).sortBy(_.steps.size)
-  private def near(a: Quantity, b: Quantity) =
-    val (x, y) = (a.value.toBigDecimal, b.value.toBigDecimal)
-    (x - y).abs <= x.abs.max(y.abs) * BigDecimal("0.000001")
+      val next = round(have)
+      if next == have then have else if left == 0 then { whole = false; have } else go(next, left - 1)
+    val all = go(start, rounds)
+    (all.toVector.filter(_._1._1 == target).flatMap(_._2).sortBy(_.steps.size), whole)
+
+  /** the names of quantities near in meaning, as `same` on that nearness */
+  def nearly(more: Iterable[String], bits: Int): Vector[Same] =
+    (quantities.map(_._1) ++ more).distinct.sorted.combinations(2).collect {
+      case Vector(x, y) if rules.meanings.near(x, y, bits) => Same(x, y, None, Some(Source("near",
+        s"${Term.name(x)} is taken for ${Term.name(y)}, ${rules.meanings.shared(x, y).getOrElse(0)} bits alike")))
+    }.toVector
 
 object Joined:
-  /** the angles of a law: one no question gives may be supposed 0, under the condition that says so */
-  private def angles(s: Solver): Vector[String] = s match
-    case f: Formula => f.places.collect { case (n, d) if d.isNone &&
-      s"(cos|sin)\\($n\\)".r.findFirstIn(s"${f.left} ${f.right}").nonEmpty => n }
-    case _ => Vector.empty
+  def near(a: Quantity, b: Quantity): Boolean =
+    val (x, y) = (a.value.toBigDecimal, b.value.toBigDecimal)
+    a.dim == b.dim && (x - y).abs <= x.abs.max(y.abs) * BigDecimal("0.000001")
+
+  /** a condition put into words, for whoever can answer it: a model, a person, a memory */
+  def holds(what: String): Term = Term.of("holds", Term.Text(what))
+
+  /** A PROGRAM MADE READY TO BE JOINED, in the language itself: a law no example proves is used only where it is said to
+   * hold; an angle nobody gives is 0 where the directions are one; a change is the quantity where it begins from
+   * nothing. What two books call one thing is said besides, by `same` */
+  def ready(r: Rules): Rules =
+    def words(d: Declared) = d.sign match
+      case Term.Struct(_, args) => args.last match { case Term.Struct(_, Vector(Term.Text(f))) => f; case t => t.toString }
+      case t => t.toString
+    val laws = r.solvers.map((k, d) => k -> (d.from match
+      case Some(s) if s.kind != "proved" && d.when.isEmpty =>
+        d.copy(when = Some(holds(s"the law ${words(d)} (${s.quote}) applies to what happens")))
+      case _ => d))
+    val angles = Joined(r).laws.flatMap(l => l.solver match
+      case f: Formula => f.places.collect { case (n, d) if d.isNone &&
+        s"(cos|sin)\\($n\\)".r.findFirstIn(s"${f.left} ${f.right}").nonEmpty => n }
+      case _ => Vector.empty).distinct.filterNot(n => r.defaults.exists(_.name == n))
+    r.copy(solvers = laws, effects = r.effects.updated(Key("holds", 1), "said"),
+      defaults = r.defaults ++ angles.map(n => Default(n, Quantity.parse("0").get,
+        Some(holds(s"$n is 0, the two directions are one")), None)),
+      same = (r.same ++ changes(r)).distinct)
 
   /** for each name, the names that may be another word for it: of its dimension, and never met with it in one law, for
    * there they are two quantities. What has no dimension tells too little */
@@ -96,9 +122,9 @@ object Joined:
     j.quantities.filterNot(_._2.isNone).map((x, d) => x -> j.quantities.collect {
       case (y, `d`) if y != x && !met(Set(x, y)) && !starts(x, y) && !starts(y, x) => y }).filter(_._2.nonEmpty)
 
-  private def starts(change: String, of: String) = change == s"change_in_$of"
-  /** a change is the quantity itself where that begins from nothing: known from the names, no model is asked */
-  def changes(r: Rules): Vector[Alias] =
+  private def starts(change: String, of: String) = change == s"change_in_$of" || change == s"change_$of"
+  /** known from the names, no model is asked */
+  private def changes(r: Rules): Vector[Same] =
     val all = Joined(r).quantities
     for (x, d) <- all; (y, e) <- all if d == e && starts(x, y) yield
-      Alias(x, y, Assumption("if", s"$y is zero at the beginning, or at the end"))
+      Same(x, y, Some(holds(s"$y is zero at the beginning, or at the end")), None)

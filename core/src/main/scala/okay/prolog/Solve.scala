@@ -23,8 +23,9 @@ object World:
     def of(goals: Term*): Reply = Reply(goals.toVector.map(Known(_)))
     def unknown(why: String): Reply = Reply(Vector.empty, Some(why))
 
-/** one way the goal holds: its variables, what it rests on, the words of books it used */
-final case class Answer(values: Map[String, Term], because: Vector[Assumption], quotes: Vector[Source]):
+/** one way the goal holds: its variables, what it rests on, the words of books it used, the steps `find` went by */
+final case class Answer(values: Map[String, Term], because: Vector[Assumption], quotes: Vector[Source],
+    steps: Vector[String] = Vector.empty):
   def proved: Boolean = because.isEmpty
 /** every way found, and what stopped the search from being the whole of it */
 final case class Answers(ways: Vector[Answer], open: Vector[String]):
@@ -38,7 +39,8 @@ object Solve:
   /** the language's own words */
   val words: Set[Key] = Set("true" -> 0, "fail" -> 0, "," -> 2, ";" -> 2, "->" -> 2, "not" -> 1, "once" -> 1,
     "sure" -> 1, "findall" -> 3, "with" -> 2, "~" -> 1, "near" -> 2, "=" -> 2, "\\=" -> 2, "is" -> 2, "<" -> 2,
-    ">" -> 2, "=<" -> 2, ">=" -> 2, "=:=" -> 2, ":" -> 2, "@" -> 2, ":-" -> 2).map(Key(_, _))
+    ">" -> 2, "=<" -> 2, ">=" -> 2, "=:=" -> 2, ":" -> 2, "@" -> 2, ":-" -> 2, "when" -> 2,
+    "find" -> 3).map(Key(_, _))
 
   /** the state of the whole search, kept across its ways: names given, steps left, what was left open */
   private final case class Seen(names: Int, steps: Int, open: Vector[String])
@@ -47,7 +49,8 @@ object Solve:
   private type Values = Map[Term.Var, Term]
   /** `within`: the handlers around the goal, the nearest first; `bits`: how near a meaning will do, if not the same */
   private final case class Goal(term: Term, within: List[String], bits: Option[Int])
-  private final case class Way(values: Values, because: Vector[Assumption], quotes: Vector[Source]):
+  private final case class Way(values: Values, because: Vector[Assumption], quotes: Vector[Source],
+      steps: Vector[String] = Vector.empty):
     def assuming(as: Vector[Assumption]): Way = copy(because = (because ++ as).distinct)
     def using(s: Option[Source]): Way = s.fold(this) { s =>
       val w = copy(quotes = (quotes :+ s).distinct)
@@ -65,7 +68,7 @@ object Solve:
         case World.Perform(g, because) => world(g, because).flatMap(k)))
       .map { (seen, ways) =>
         val named = goal.vars.filterNot(_.name.startsWith("_"))
-        Answers(ways.toVector.map(w => Answer(named.map(v => v.name -> fill(v, w.values)).toMap, w.because, w.quotes))
+        Answers(ways.toVector.map(w => Answer(named.map(v => v.name -> fill(v, w.values)).toMap, w.because, w.quotes, w.steps))
           .distinct, seen.open.distinct) }
 
   /** with nobody outside */
@@ -115,6 +118,7 @@ object Solve:
         else State.put[Seen, Search](s.copy(steps = s.steps - 1)).flatMap(_ => step(goal, rest, way)))
     private val outOfSteps = "the steps allowed ran out"
 
+    private def on(first: List[Goal], w: Option[Way], rest: List[Goal]): Way ! Search = on(w, first ++ rest)
     private def on(w: Option[Way], rest: List[Goal]): Way ! Search = w.fold(none)(solve(rest, _))
 
     /** a search within the search; what it left open is counted apart */
@@ -179,8 +183,53 @@ object Solve:
               val holds = op match { case "<" => c < 0; case ">" => c > 0; case "=<" => c <= 0; case ">=" => c >= 0
                 case _ => c == 0 }
               if holds then solve(rest, way) else none
+        case Term.Struct("find", Vector(t, known, v)) =>
+          sought(fill(t, way.values), fill(known, way.values)) match
+            case Left(why) => open(why)
+            case Right((target, have)) => finding(target, have, v, goal, rest, way)
         case s: Term.Struct => called(s, goal, rest, way)
         case other => open(s"$other is not a goal")
+
+    private def sought(t: Term, known: Term): Either[String, (String, Map[String, Quantity])] = t match
+      case Term.Struct(target, Vector()) =>
+        val given_ = Term.elements(known).toRight(s"find wants a whole list of what is known, found $known")
+        given_.flatMap(_.foldLeft[Either[String, Map[String, Quantity]]](Right(Map.empty))((acc, k) =>
+          acc.flatMap(all => k match
+            case Term.Struct("=", Vector(Term.Struct(n, Vector()), Term.Num(q))) =>
+              if all.get(n).exists(_ != q) then Left(s"$n is given twice") else Right(all.updated(n, q))
+            case other => Left(s"quantity = value was expected, found $other")))).map(target -> _)
+      case other => Left(s"find wants the name of a quantity, found $other")
+
+    /** `find(Target, Known, Value)`: THE LAWS JOINED (`Joined`). The conditions its ways stand on are asked as goals,
+     * by the handlers around it, each once; the ways that need one that does not hold are left, and others looked for.
+     * That no way is found is no "no": the quantity has a value, the program does not tell it */
+    private def finding(target: String, known: Map[String, Quantity], v: Term, goal: Goal, rest: List[Goal],
+        way: Way): Way ! Search =
+      val nearly = goal.bits.fold(Vector.empty[Same])(rules.joined.nearly(target +: known.keys.toVector, _))
+      def go(held: Map[Term, Way], denied: Set[Term]): Way ! Search =
+        val (found, whole) = rules.joined.ways(target, known, denied, nearly)
+        found.flatMap(_.when).distinct.find(!held.contains(_)) match
+          case Some(c) => seen.flatMap(before => firstOf(Goal(c, goal.within, None), way).flatMap {
+            case (Some(w), _) => settled(before).flatMap(_ => go(held.updated(c, w), denied))
+            case (None, _) => go(held, denied + c) })
+          case None =>
+            val from = if known.isEmpty then "nothing" else known.keys.toVector.sorted.mkString(", ")
+            val more = if found.isEmpty then note(s"$target is not found from $from")
+              else if whole then unit[Search] else note(s"there may be more ways to $target")
+            more.flatMap(_ => Choose.among[Found, Search](found.toList)).flatMap { f =>
+              val on = f.when.map(held).foldLeft(way)((w, c) =>
+                w.assuming(c.because).copy(quotes = (w.quotes ++ c.quotes).distinct))
+              val by = f.sources.foldLeft(on.copy(steps = on.steps ++ f.steps))((w, s) =>
+                if s.kind == "rounded" || s.kind == "near" then w.assuming(Vector(Assumption(s.kind, s.quote)))
+                else w.using(Some(s)))
+              walk(v, way.values) match
+                // asked of a value: it is the one found, to a few digits
+                case Term.Num(q) if q != f.value => if !close(q, f.value) then none
+                  else solve(rest, by.assuming(Vector(Assumption("rounded", s"$target, its numbers to a few digits"))))
+                case x => unify(x, Term.Num(f.value), by, None).fold(none)(solve(rest, _)) }
+      go(Map.empty, Set.empty)
+    private def close(a: Quantity, b: Quantity): Boolean = a.dim == b.dim &&
+      (a.value - b.value).toBigDecimal.abs <= b.value.toBigDecimal.abs * BigDecimal("0.005")
 
     /** WHO ANSWERS: the nearest handler around the goal that has it; else the world, if it is an effect; else a
      * solver; else the program's clauses. Nobody: that is not a no */
@@ -196,7 +245,7 @@ object Solve:
             case Some(d) => d.solver.answer(s.args.map(fill(_, way.values))) match
               case Left(why) => open(s"${s.name}: $why")
               case Right(found) => Choose.among[Solver.Found, Search](found.toList).flatMap(f =>
-                on(unify(s, Term.Struct(s.name, f.args), way.using(d.from).assuming(Option.when(f.rounded)(
+                on(d.when.toList.map(Goal(_, goal.within, None)), unify(s, Term.Struct(s.name, f.args), way.using(d.from).assuming(Option.when(f.rounded)(
                   Assumption("rounded", s"${s.name}, its numbers to a few digits")).toVector), None), rest))
             case None =>
               val near = goal.bits.fold(rules.byKey.getOrElse(key, Vector.empty))(n =>

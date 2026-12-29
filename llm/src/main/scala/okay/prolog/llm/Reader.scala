@@ -109,6 +109,20 @@ object Reader:
         Llm.complete[Rest](held(say(task(passage, known, refused), 4000), "sentences", form)).flatMap(f =>
             k(sentences(f.reply.content)))))
 
+  /** `holds(Condition)` ASKED OF WHAT A QUESTION TELLS: yes, no, or, when the reply cannot be read, not known */
+  def holds[Rest[_]](question: String)(using In[Llm, Rest]): Worlds.Handles[Rest] =
+    case (goal @ Term.Struct("holds", Vector(Term.Text(what))), _) =>
+      val text = s"A question: $question\n\nMay it be taken in this question that: $what?\n" +
+        "Do not solve the question. Say `no` only if what the question tells is against it.\n" +
+        "Reply as {\"why\":\"…\",\"answer\":\"yes\"}, the reason in a few words."
+      val schema = "{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\"},\"answer\":{\"enum\":" +
+        "[\"yes\",\"no\"]}},\"required\":[\"why\",\"answer\"],\"additionalProperties\":false}"
+      Llm.complete[Rest](held(say(text, 200), "holds", schema)).map(f =>
+        scala.util.Try(Json.fromText(f.reply.content)("answer").string).toOption match
+          case Some("yes") => World.Reply.of(goal)
+          case Some("no") => World.Reply(Vector.empty)
+          case _ => World.Reply.unknown(s"the model did not say whether $what"))
+
   /** the model as the world's `llm` and `choose` */
   def world[Rest[_]](using In[Llm, Rest]): Worlds.Handles[Rest] = Worlds.model[Rest]((question, options) =>
     val text = if options.isEmpty then question + "\nAnswer in a few words."

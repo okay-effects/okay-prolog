@@ -77,19 +77,30 @@ object Formula:
       yield Formula(places, left, right)
     case _ => Left("formula(\"value = expression\") was expected")
 
-final case class Declared(sign: Term, solver: Solver, from: Option[Source]):
-  def term: Term =
-    val d = Term.of(":-", sign)
-    from.fold(d)(s => Term.of("@", d, s.term))
+/** a law; `when`: the goal that must hold for it to be used, asked like any goal */
+final case class Declared(sign: Term, solver: Solver, from: Option[Source], when: Option[Term] = None):
+  def term: Term = Declared.said(sign, when, from)
+
+/** ONE QUANTITY UNDER TWO NAMES: `:- same(height, elevation) when Goal @ said("why")` */
+final case class Same(a: String, b: String, when: Option[Term], from: Option[Source]):
+  def term: Term = Declared.said(Term.of("same", Term.atom(a), Term.atom(b)), when, from)
+
+/** THE VALUE OF A QUANTITY NOBODY GIVES: `:- default(gravity = 9.8[m/s^2]) when Goal @ stated("where it is read")` */
+final case class Default(name: String, value: Quantity, when: Option[Term], from: Option[Source]):
+  def term: Term = Declared.said(Term.of("default", Term.of("=", Term.atom(name), Term.Num(value))), when, from)
 
 object Declared:
+  def said(d: Term, when: Option[Term], from: Option[Source]): Term =
+    val s = Term.of(":-", d)
+    val c = when.fold(s)(Term.of("when", s, _))
+    from.fold(c)(f => Term.of("@", c, f.term))
   /** two laws of one quantity from as many values (`power = work / time`, `power = force * velocity`) are two: the
    * second is called by its values too. The same law again is not kept twice */
   def put(all: Map[Key, Declared], d: Declared): Map[Key, Declared] = d.sign match
     case Term.Struct(w, Vector(Term.Struct(name, places), by)) =>
       val key = Key(name, places.size)
       all.get(key) match
-        case Some(other) if other.sign == d.sign => all
+        case Some(other) if other.sign == d.sign && other.when == d.when => all
         case Some(_) =>
           val values = places.collect { case Term.Struct(":", Vector(Term.Struct(v, _), _)) => v }.filter(_ != name)
           val longer = s"${name}_by_${values.mkString("_")}"
@@ -99,21 +110,24 @@ object Declared:
     case _ => all
 
 /** A PROGRAM: its clauses, the handlers written in it (clauses `handler:head :- body`), what is asked of the world and
- * how far its answers are trusted, its solvers, the paths of its names */
+ * how far its answers are trusted, its solvers, the paths of its names, which names are one quantity, and the values
+ * taken when nobody gives them */
 final case class Rules(clauses: Vector[Clause], handlers: Map[String, Vector[Clause]], effects: Map[Key, String],
-    solvers: Map[Key, Declared], meanings: Meanings):
+    solvers: Map[Key, Declared], meanings: Meanings,
+    same: Vector[Same] = Vector.empty, defaults: Vector[Default] = Vector.empty):
+  lazy val joined: Joined = Joined(this)
   lazy val byArity: Map[Int, Vector[Clause]] = clauses.groupBy(_.key.arity)
   lazy val byKey: Map[Key, Vector[Clause]] = clauses.groupBy(_.key)
   def ++(o: Rules): Rules = Rules(clauses ++ o.clauses, o.handlers.foldLeft(handlers) { case (all, (n, cs)) =>
     all.updated(n, all.getOrElse(n, Vector.empty) ++ cs) }, effects ++ o.effects,
         o.solvers.values.foldLeft(solvers)(Declared.put),
-    meanings ++ o.meanings)
+    meanings ++ o.meanings, (same ++ o.same).distinct, (defaults ++ o.defaults).distinct)
   def terms: Vector[Term] =
     effects.toVector.sortBy(_._1.toString).map((k, trust) => Term.of(":-", Term.of("effect",
       Term.of("/", Term.atom(k.name), Term.number(Rational(k.arity))), Term.atom(trust)))) ++
       meanings.paths.toVector.sorted.map((n, p) =>
         Term.of(":-", Term.of("meaning", Term.atom(n), Term.Text(p)))) ++
-      solvers.toVector.sortBy(_._1.toString).map(_._2.term) ++ clauses.map(_.term) ++
+      solvers.toVector.sortBy(_._1.toString).map(_._2.term) ++ same.map(_.term) ++ defaults.map(_.term) ++ clauses.map(_.term) ++
       handlers.toVector.sortBy(_._1).flatMap((h, cs) => cs.map(c => c.copy(head =
         Term.Struct(":", Vector(Term.atom(h), c.head))).term))
   def text: String = terms.map(t => s"$t.\n").mkString
@@ -134,9 +148,21 @@ object Rules:
     case _ => sentence(t, None)
 
   private def sentence(t: Term, from: Option[Source]): Either[String, Rules] = t match
+    case Term.Struct("when", Vector(inner, goal)) => sentence(inner, from).flatMap(under(_, goal))
     case Term.Struct(":-", Vector(d)) => declaration(d, from)
     case Term.Struct(":-", Vector(head, body)) => clause(head, body, from)
     case head => clause(head, Term.atom("true"), from)
+
+  /** what is said holds only when the goal does. Of a clause that is one more goal of its body */
+  private def under(r: Rules, goal: Term): Either[String, Rules] =
+    val free = goal.vars.nonEmpty && r.clauses.isEmpty && r.handlers.isEmpty
+    if r.effects.nonEmpty || r.meanings.paths.nonEmpty then Left("an effect or a meaning has no condition")
+    else if free then Left(s"a condition leaves nothing to find: $goal")
+    else
+      def body(c: Clause) = c.copy(body = if c.body == Term.atom("true") then goal else Term.of(",", goal, c.body))
+      Right(r.copy(clauses = r.clauses.map(body), handlers = r.handlers.map((h, cs) => h -> cs.map(body)),
+        solvers = r.solvers.map((k, d) => k -> d.copy(when = Some(goal))),
+        same = r.same.map(_.copy(when = Some(goal))), defaults = r.defaults.map(_.copy(when = Some(goal)))))
 
   private def clause(head: Term, body: Term, from: Option[Source]): Either[String, Rules] = head match
     case Term.Struct(":", Vector(Term.Struct(h, Vector()), s: Term.Struct)) =>
@@ -157,6 +183,10 @@ object Rules:
       Right(none.copy(effects = Map(Key(n, a.value.n.toInt) -> trust)))
     case Term.Struct("meaning", Vector(Term.Struct(n, Vector()), Term.Text(path))) if path.forall("01".contains(_)) =>
       Right(none.copy(meanings = Meanings(Map(n -> path))))
+    case Term.Struct("same", Vector(Term.Struct(a, Vector()), Term.Struct(b, Vector()))) if a != b =>
+      Right(none.copy(same = Vector(Same(a, b, None, from))))
+    case Term.Struct("default", Vector(Term.Struct("=", Vector(Term.Struct(n, Vector()), Term.Num(q))))) =>
+      Right(none.copy(defaults = Vector(Default(n, q, None, from))))
     case Term.Struct("solver", Vector(sign: Term.Struct, Term.Struct(kind, body))) =>
       val places = sign.args.map {
         case Term.Struct(":", Vector(Term.Struct(v, Vector()), t)) if text(t).nonEmpty =>

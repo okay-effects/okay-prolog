@@ -6,15 +6,15 @@ import okay.llm.Llm
 import okay.prolog.*
 import okay.prolog.llm.Reader
 import okay.scala3.*
+import okay.scala3.std.State
 
 /** TWO BOOKS JOINED AND EXAMINED: the names of one put to those of the other, and questions run on each book and on
  * both */
 object Exam:
-  /** the names that are one quantity: for each name the model chooses among all it could be. `same` counts if each of
-   * the
-   * two was chosen for the other, for nothing checks it later; what only one side says is an `if`, checked at each
-   * use */
-  def aliases[R[_]](r: Rules, said: String => Unit)(using In[Llm, R]): Vector[Alias] ! R =
+  /** TWO BOOKS AS ONE PROGRAM: made ready (`Joined.ready`), and what is one quantity said by `same`. For each name the model chooses among all it could be. `same` counts if each of
+   * the two was chosen for the other, for nothing checks it later; what only one side says has a condition, asked at
+   * each use */
+  def join[R[_]](r: Rules, said: String => Unit)(using In[Llm, R]): Rules ! R =
     def words(name: String) = r.solvers.values.filter(_.term.toString.contains(s"$name:"))
       .flatMap(d => d.from.map(s => s"\"${s.quote}\"")).toVector.distinct.take(2).mkString("; ")
     def list(key: String, names: Vector[String]) = s"\"$key\":{\"type\":\"array\",\"items\":{\"enum\":[" +
@@ -45,34 +45,24 @@ object Exam:
         by.toVector.sortBy(_._1).collect { case ((x, y), (k, why)) if x < y || !by.contains((y, x)) =>
           val k2 = by.get((y, x)).fold("none")(_._1)
           val kind = if k == "same" && k2 == "same" then "same" else "if"
-          Alias(x, y, Assumption(kind,
-              if kind == "same" then s"$x is $y: $why" else s"the number for $x is that for $y"))
-        } ++ Joined.changes(r) }
+          if kind == "same" then Same(x, y, None, Some(Source("said", s"$x is $y: $why")))
+          else Same(x, y, Some(Joined.holds(s"the number for $x is that for $y")), None) } }
+      .map(same => Joined.ready(r.copy(same = r.same ++ same)))
 
-  /** WHAT AN ANSWER STANDS ON IS PUT TO THE QUESTION: each condition and each law used is asked of once, whether it
-   * holds
-   * there, and what does not is taken away, until the answers left stand on what was not denied. A verdict that cannot
-   * be read is a no: nothing may stand on it. `verdicts` go on to the next program asked the same question */
-  def answers[R[_]](j: Joined, reading: Reading, question: String, verdicts: Map[Assumption, Boolean] = Map.empty)(
-      using In[Llm, R]): (Vector[Found], Map[Assumption, Boolean]) ! R =
-    val denied = verdicts.collect { case (a, false) => a }.toSet
-    val found = j.find(reading.target, reading.known, denied = denied)
-    found.flatMap(_.because).distinct.find(a => a.kind != "same" && !verdicts.contains(a)) match
-      case None => pure((found, verdicts))
-      case Some(a) =>
-        val law = j.rules.solvers.values.filter(_.from.exists(s => s.kind == a.kind && s.quote == a.what))
-          .map(d => d.sign match { case Term.Struct(_, args) => args.last.toString; case t => t.toString })
-          .mkString(", ")
-        val text = s"A question of physics: $question\n\n" + (if a.kind == "if" then
-          s"May it be taken in this question that: ${a.what}?" else
-          s"Does this law hold for what happens in this question: \"${a.what}\" $law?") +
-          "\nDo not solve the question. Say `no` only if what the question tells is against it.\n" +
-          "Reply as {\"why\":\"…\",\"answer\":\"yes\"}, the reason in a few words."
-        val schema = "{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\"},\"answer\":{\"enum\":" +
-          "[\"yes\",\"no\"]}},\"required\":[\"why\",\"answer\"],\"additionalProperties\":false}"
-        Llm.complete[R](Reader.held(Reader.say(text, 200), "holds", schema)).flatMap(f =>
-          answers(j, reading, question, verdicts +
-          (a -> scala.util.Try(Json.fromText(f.reply.content)("answer").string == "yes").getOrElse(false))))
+  /** THE QUESTION ASKED OF THE PROGRAM by `find`; its conditions are put to the model with the question's words, each
+   * once: `told` goes on to the next program asked the same */
+  type Told = Map[Term, World.Reply]
+  def answer(rules: Rules, reading: Reading, question: String, told: Told): (Told, Answers) ! Llm =
+    type Asking[X] = (Llm + State % Told)[X]
+    val known = Term.list(reading.known.toVector.sortBy(_._1).map((n, q) =>
+      Term.of("=", Term.atom(n), Term.Num(q))))
+    val once: Worlds.Handles[Asking] =
+      case (goal @ Term.Struct("holds", _), because) => State.get[Told, Asking].flatMap(_.get(goal) match
+        case Some(reply) => pure(reply)
+        case None => Reader.holds[Asking](question)((goal, because)).flatMap(reply =>
+          State.modify[Told, Asking](_.updated(goal, reply)).map(_ => reply)))
+    State.run[Told, Asking, Llm, Answers](told)(Solve.ask[Asking](rules,
+      Term.of("find", Term.atom(reading.target), known, Term.Var("Value", 0)))(Worlds.all[Asking](once)))
 
   /** a question read: what is asked and what is known, each a choice among the books' quantities */
   final case class Reading(target: String, known: Map[String, Quantity])
