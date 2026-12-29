@@ -85,9 +85,11 @@ final case class Told(reading: Exam.Reading, answers: Answers):
   val name: String = reading.target.replace('_', ' ')
   val values: Vector[String] =
     answers.ways.map(_.values("Value")).collect { case Term.Num(q) => Functions.shown(q) }.distinct
+  /** why no more is told */
+  def open: Vector[String] = answers.open ++ reading.unread.map(u => s"$u, which could not be read")
   /** the answer alone */
   def sentence: String = values match
-    case Vector() => s"The program does not tell the $name: ${answers.open.mkString("; ")}"
+    case Vector() => s"The program does not tell the $name: ${open.mkString("; ")}"
     case Vector(v) => s"The $name is $v."
     case more => s"The program gives more than one value for the $name: ${more.mkString(", ")}."
 

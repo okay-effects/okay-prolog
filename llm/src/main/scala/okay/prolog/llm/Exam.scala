@@ -61,8 +61,9 @@ object Exam:
           State.modify[Told, Asking](_.updated(goal, reply)).map(_ => reply)))
     State.run[Told, Asking, Llm, Answers](told)(Solve.ask[Asking](rules, reading.goal)(Worlds.all[Asking](once)))
 
-  /** a question read: what is asked and what is known, each a choice among the books' quantities */
-  final case class Reading(target: String, known: Map[String, Quantity]):
+  /** a question read: what is asked and what is known, each a choice among the books' quantities; `unread`: values
+   * whose number or unit could not be read, which are not known then, and are said */
+  final case class Reading(target: String, known: Map[String, Quantity], unread: Vector[String] = Vector.empty):
     /** the reading as `read` is answered */
     def json: String = Json.obj("known" -> Json.Arr(known.toVector.sortBy(_._1).map((n, q) =>
       Json.obj("name" -> Json.Str(n), "value" -> Json.Str(Functions.shown(q))))), "target" -> Json.Str(target)).render
@@ -79,8 +80,22 @@ object Exam:
       val j = Json.fromText(f.reply.content)
       val target = j("target").string
       // the asked quantity at another moment is not the asked one
-      Reading(target, j("known").list.toVector.filter(k => !Set("none", target)(k("name").string))
-        .flatMap(k => Quantity.parse(k("value").string).map(k("name").string -> _)).toMap) }
+      val told = j("known").list.toVector.filter(k => !Set("none", target)(k("name").string))
+        .map(k => k("name").string -> k("value").string)
+      Reading(target, told.flatMap((n, v) => value(v).map(n -> _)).toMap,
+        told.collect { case (n, v) if value(v).isEmpty => s"$n is '$v'" }) }
+
+  /** a number with its unit as the question's language writes it: `1000 Вт`, `9,8 м/с²` */
+  private[llm] def value(said: String): Option[Quantity] =
+    val latin = letters.replaceAllIn(said, m => units.getOrElse(m.matched, m.matched))
+      .replace("²", "^2").replace("³", "^3").replace('·', '*').replace('⋅', '*').replaceAll("([0-9]),([0-9])", "$1.$2")
+    Quantity.parse(said).orElse(Quantity.parse(latin))
+  private val letters = "[Ѐ-ӿ]+".r
+  private val units = Map("м" -> "m", "км" -> "km", "см" -> "cm", "мм" -> "mm", "кг" -> "kg", "г" -> "g", "т" -> "t",
+    "с" -> "s", "сек" -> "s", "мс" -> "ms", "мин" -> "min", "хв" -> "min", "ч" -> "h", "год" -> "h", "Н" -> "N",
+    "кН" -> "kN", "Дж" -> "J", "кДж" -> "kJ", "Вт" -> "W", "кВт" -> "kW", "Па" -> "Pa", "кПа" -> "kPa", "Гц" -> "Hz",
+    "рад" -> "rad", "А" -> "A", "В" -> "V", "Ом" -> "ohm", "Кл" -> "C", "К" -> "K", "моль" -> "mol")
+
   /** how a question is given to be read */
   def asked(names: Vector[String], question: String): String =
     "Read the question: the values it gives and the one it asks for. Do not solve it, and do not add " +

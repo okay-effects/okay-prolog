@@ -152,3 +152,13 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(run(Llm.fake[Llm, Pure, Exam.Reading](_ => goals.head.json)(Exam.read[Llm](names, "?"))), goals.head)
     assertEquals(words(" In 7 days.").size, 2)
   }
+
+  test("a value is read as the question's language writes it; one that cannot be read is said, not lost") {
+    for (a, b) <- Vector("1000 Вт" -> "1000 W", "9,8 м/с²" -> "9.8 m/s^2", "36 км/ч" -> "10 m/s", "200 Н/м" -> "200 N/m",
+        "3 кг·м²" -> "3 kg*m^2", "10 кН" -> "10000 N", "50 J" -> "50 J") do
+      assertEquals(Exam.value(a), okay.calc.Quantity.parse(b), a)
+    val reading = "{\"known\":[{\"name\":\"mass\",\"value\":\"5 пудов\"},{\"name\":\"way\",\"value\":\"4 м\"}]," +
+      "\"target\":\"work\"}"
+    val r = run(Llm.fake[Llm, Pure, Exam.Reading](_ => reading)(Exam.read[Llm](Vector("mass", "way", "work"), "?")))
+    assertEquals((r.known.keySet, r.unread), (Set("way"), Vector("mass is '5 пудов'")))
+  }

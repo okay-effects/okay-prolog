@@ -116,7 +116,7 @@ Three ways a transformer can execute a program, and what each guarantees:
 |---|---|---|---|
 | **weights** | the finite logic as an okay-inlay block: two transformer layers, repeated until nothing is added | equals the rules exactly | *built*; runs by `Forward` on the CPU. On the GPU beside the host: *planned* (`OnMlx` exists) |
 | **calls** | the model writes a goal as a function call, the handler answers, the model goes on | the answer is exact; which goal to ask is the model's choice | *built*, Qwen3 and Qwen4 alike |
-| **learned rows** | the bits of meaning and the book's words in the model's own memory: Qwen4's n-gram rows (PLE), for Qwen3 a LoRA | none: it helps to *read*, never to compute | *planned*; the rows' training is in okay-mlx `ple-rows` |
+| **learned rows** | the bits of meaning and the book's words in the model's own memory: Qwen4's n-gram rows (PLE), for Qwen3 a LoRA | none: it helps to *read*, never to compute | the pairs to train on *built* (`Practice`); nothing trained on them yet |
 
 **What is not possible.** An exact program cannot be written *into* Qwen's own weights: okay-inlay tried and closed it.
 It runs as a block beside the model. What Qwen itself does is read the question and choose the goal.
@@ -134,6 +134,28 @@ config.json         the host; what is weights, what goes to the solver, and why
 - Bounds of the block: 64 facts and 64 rules once every variable is a name. Past them a program is refused, not cut.
 - What computes, denies or asks the world stays with the solver; `config.json` says which and why.
 - `names.ids` are written for the rows' training and not read by anything yet.
+
+### 6.4 An addition to the model there is (*built* in okay-mlx, branch `books`, not installed)
+
+A book is not a model of its own. `<model>+<book>` is any model and what an addition of that name has in one folder,
+`~/.okay-mlx/adapters/<book>/`:
+
+| file | what it is | what it gives |
+|---|---|---|
+| `book.pl` | the program | the answer, exact, with its steps, conditions and the book's words |
+| `<org>--<model>.safetensors` | PLE rows (or a LoRA) trained on the book, if any | a better reading; the model's own words nearer the book |
+
+- Both are of one request: the model is not switched, requests beside it have it as it is.
+- A turn: the question is read by a schema, the program finds, its words are the answer. For a question in another
+  language the model says the answer in one sentence, kept only if its numbers are the program's; the program's own line
+  stands under it.
+- What the program does not tell, the model answers, and the first line says so, always. An agent's step after a tool,
+  a title, a reply held to a format go by.
+- **Pairs to train on** (`practice <program> <count> <out>`, taken by okay-mlx's `/admin/ple` as `pairs`): the program
+  makes a goal its laws answer, the model only puts it into words, and words that lose or add a number are thrown away.
+  So the right reading is known also where the model reads wrong. And each sentence of the program with the book's
+  words it was read from: the language itself. Whether rows trained so read better is not measured.
+- `core` and `llm` run on Scala Native, as the gateway does.
 
 ## 7. Laws (tests)
 
@@ -257,6 +279,25 @@ questions.
 **The packed program asked by `ask`**, all 26 questions, one run: of the 22 the books answer, 19 right, 2 with several
 values, 1 "does not tell", none wrong. Of the 4 they do not, the model answered 2 from its own head. One of these was
 not marked so, as it had called a function that has nothing to do with it.
+
+**The conditions read from the book** (a new reading: `only_if`, and each law asked for its case among the passage's
+sentences; one run). ΔK = -ΔU now stands on "the force is conservative", work on "the force is constant and the object
+travels in a straight line", and "one-half" is not lost. Set 3 was written before the reader learned this:
+
+| questions needing both books | right | several, the right one among them | none | wrong |
+|---|---|---|---|---|
+| set 1 | 3 of 6 | 2 | 1 | 0 |
+| set 2 | 4 of 8 | 4 | 0 | 0 |
+| set 3, new | 5 of 8 | 3 | 0 | 0 |
+
+Either book alone: 0 of 8 on sets 2 and 3. The questions neither answers: none answered. The readings before gave more
+single answers on sets 1 and 2 (5 and 6): this one has more laws, so more ways, and the model says yes to "the force is
+conservative" of a motor. In every "several" the right value came first, by the shortest way. That is seen, not proved,
+so all the values are given.
+
+**Questions in Russian** (12, `questions-ru.tsv`, 9 of them the books'): 2 right of 9 at first, then 9 of 9 in two
+runs, the other 3 unanswered. The model had read them well, but `1000 Вт` was no quantity to the program and was
+dropped without a word. Now units are read as the language writes them, and a value that cannot be read is said.
 
 Next: a law's quote must speak of its values, not only of its left side; a law keeps its condition as the book says it;
 verdicts by several askings, with the split shown; exams run several times, reasons judged and not numbers only.

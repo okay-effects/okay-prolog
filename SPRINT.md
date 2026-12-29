@@ -12,8 +12,14 @@
 - [ ] P7 Qwen3 (0.6B, 4B) running the calls: how often the right goal. Needs the gateway free: it switches models.
 - [x] P8 Two books joined by formulas: names proposed by the model, conditions put to the question (concept §9, §10).
 - [x] P8c The joining in the language: `when`, `same`, `default`, `find`; one program, packed whole (concept §2, §9).
-- [ ] P8d The reader writes a law's own condition as `when holds("…")`, from the book's words. An answer the program
-      did not give is marked so also after a call that did not help.
+- [x] P8d The reader writes a law's own condition as `when holds("…")`, from the book's words. An answer the program
+      did not give is marked so also after a call that did not help. (Done 2026-12-29, concept §10.)
+- [x] P9 A book as an addition to the model there is, `<model>+<book>` (concept §6.4): okay-mlx branch `books`, tried
+      over the live gateway by its trial door (`okay-mlx books 8099`), not installed.
+- [ ] P9a PLE rows trained on `practice` pairs of the physics program: readings right before and after, on questions-3
+      and questions-ru, which are never trained on. Waits for `pairs` in the installed gateway.
+- [ ] P9b Several books at once, `<model>+physics+chemistry`: their programs joined, their rows added.
+- [ ] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).
 - [ ] P8a What the exams showed: a law's quote must name its values; verdicts by several
       askings; each exam run 3+ times and its reasons judged, on a new set of questions.
 - [ ] P8b Facts and rules of two books joined, the holes of one filled by the other; bits propose the names.
