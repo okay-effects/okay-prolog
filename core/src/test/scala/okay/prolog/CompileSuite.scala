@@ -1,0 +1,65 @@
+package okay.prolog
+
+import okay.scala3.*
+
+class CompileSuite extends munit.FunSuite:
+  private val page = Passage("a page", "The speed is the way divided by the time. A cyclist who goes 36 km in 2 h " +
+    "has a speed of 5 m/s. Every whale is a mammal. Every mammal breathes air. Moby is a whale. " +
+    "So Moby breathes air. " +
+    "A boat floats if its load is light.")
+  private val good = Vector(
+    """:- solver(speed(v:"m/s", way:"m", time:"s"), formula("v = way / time"))
+      @ stated("The speed is the way divided by the time").""",
+    """speed(5[m/s], 36[km], 2[h]) @ example("goes 36 km in 2 h has a speed of 5 m/s").""",
+    """mammal(X) :- whale(X) @ stated("Every whale is a mammal").""",
+    """breathes(X, air) :- mammal(X) @ stated("Every mammal breathes air").""",
+    """whale(moby) @ stated("Moby is a whale").""",
+    """breathes(moby, air) @ example("So Moby breathes air").""",
+    """floats(X) :- boat(X), light(X) @ stated("A boat floats if its load is light").""")
+  private def compiled(first: Vector[String], then_ : Vector[String] = Vector.empty): Book =
+    run(handle(Compile.book[Read](Vector(page)), Handler.tail[Read, Pure, Book, Book](pure)([X] => (op: Read[X]) =>
+      op match { case Read.Propose(_, _, refused) => if refused.isEmpty then first else then_ })))
+
+  test("a page becomes a program: its examples prove its rules, the rest is only stated") {
+    val b = compiled(good)
+    assertEquals(b.refused, Vector.empty)
+    assert(b.examples.forall(_.holds), b.examples.toString)
+    val kinds = b.rules.clauses.map(c => c.head.name -> c.from.get.kind)
+    assertEquals(kinds, Vector("mammal" -> "proved", "breathes" -> "proved", "whale" -> "stated",
+      "floats" -> "stated"))
+    assertEquals(b.rules.solvers.values.map(_.from.get.kind).toVector, Vector("proved"))
+    assertEquals(b.holes, Vector(Key("boat", 1), Key("light", 1)))
+    assertEquals(Rules.parse(b.text), Right(b.rules))
+    // a use of it says the book's words, and what is taken on its word alone
+    val a = Solve.alone(b.rules, Parse.term("breathes(X, air)").toOption.get).ways.head
+    assertEquals(a.because, Vector(Assumption("stated", "Moby is a whale")))
+    assertEquals(a.quotes.size, 3)
+  }
+
+  test("what the text does not allow is refused, and may be mended") {
+    val bad = Vector(
+      """whale(moby) @ stated("Moby is a big whale").""" -> "not in the text",
+      """whale(nemo) @ stated("Moby is a whale").""" -> "not a word",
+      """length(moby, 30[m]) @ stated("Moby is a whale").""" -> "not in the words",
+      """breathes(X, Y) :- mammal(X) @ stated("Every mammal breathes air").""" -> "not found by the body",
+      """whale(moby).""" -> "ends with @",
+      """whale(moby""" -> "expected")
+    for (s, why) <- bad do
+      val b = compiled(Vector(s), Vector(good(4)))
+      assertEquals(b.rules.clauses.size, 1)
+      val alone = compiled(Vector(s), Vector(s)).refused
+      assert(alone.head.why.contains(why), alone.toString)
+  }
+
+  test("an example proves nothing by a rule that says yes to all, nor by its own words") {
+    val all = compiled(Vector("""breathes(X, Y) :- X = X, Y = Y @ stated("Every mammal breathes air").""", good(5)))
+    assertEquals(all.rules.clauses.head.from.get.kind, "stated")
+    val own = compiled(Vector("""breathes(X, air) :- X = moby @ stated("So Moby breathes air").""", good(5)))
+    assertEquals(own.rules.clauses.head.from.get.kind, "stated")
+  }
+
+  test("an example that does not follow is told") {
+    val b = compiled(good.updated(0, good(0).replace("way / time", "2 * way / time")))
+    assertEquals(b.examples.filterNot(_.holds).map(_.why), Vector("it does not follow"))
+    assertEquals(b.rules.solvers.values.head.from.get.kind, "stated")
+  }

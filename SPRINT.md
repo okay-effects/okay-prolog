@@ -1,0 +1,11 @@
+# SPRINT
+
+- [x] P1 The concept, the engine with effects and assumptions, bits, the compiler with its judge, the Qwen package.
+- [ ] P2 Real vectors: `Meanings.of` over a ready model's vectors for a book's names; how many bits can be trusted,
+      measured on pairs apart from those the threshold is chosen on.
+- [ ] P3 okay-teach's reading by code (`Learn`) as a second handler of `Read`; the page's books read as programs.
+- [ ] P4 The block on the GPU beside the host in okay-mlx (`OnMlx`), its answers without a turn of the model.
+- [ ] P5 `table`: a kind of solver over okay-datalog, for recursion that must end.
+- [ ] P6 A book of 10+ pages nobody here wrote: how much of it compiles, how much is wrong, by a person's look.
+- [ ] P7 Qwen3 (0.6B, 4B) running the calls: how often the right goal. Needs the gateway free: it switches models.
+- [ ] P8 Two books joined: names made to agree by bits, with the holes of one filled by the other.

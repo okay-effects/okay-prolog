@@ -1,0 +1,158 @@
+package okay.prolog
+
+import okay.calc.{Quantity, Rational}
+import okay.scala3.*
+
+/** a piece of a book, and where it is */
+final case class Passage(place: String, text: String)
+final case class Refused(sentence: String, why: String)
+
+/** THE READING OF A BOOK as an effect: who proposes sentences of the language for a passage (a model, code, a person)
+ * is the handler's. Shown what was refused before, it may mend it. Nothing it says is believed */
+enum Read[X]:
+  case Propose(passage: Passage, known: Vector[Key], refused: Vector[Refused]) extends Read[Vector[String]]
+
+/** a worked example of the book: a goal with nothing left to find, and whether the rules come to it */
+final case class Example(goal: Term, quote: String, holds: Boolean, why: String)
+/** A BOOK COMPILED: its rules, each with the book's words and `proved` or `stated`; its examples; what was refused;
+ * what its rules ask and nobody in it answers: places for effects */
+final case class Book(rules: Rules, examples: Vector[Example], refused: Vector[Refused], holes: Vector[Key]):
+  def text: String = rules.text + examples.map(e =>
+    s"% ${if e.holds then "holds" else s"DOES NOT HOLD (${e.why})"}: ${e.goal}   ${Term.text(e.quote)}\n").mkString +
+    holes.map(k => s"% asked, and answered by nobody here: $k\n").mkString
+
+object Compile:
+  /** the passages in their order, each proposed and judged, what was refused told back `mends` times */
+  def book[R[_]](passages: Vector[Passage], base: Rules = Rules.none, mends: Int = 1)(using In[Read, R]): Book ! R =
+    type Got = (Rules, Vector[(Term, String)], Vector[Refused])
+    def one(p: Passage, got: Got, left: Int, before: Vector[Refused]): Got ! R =
+      val known = (got._1.byKey.keys ++ got._1.solvers.keys).toVector.distinct.sortBy(_.toString)
+      perform[Read](Read.Propose(p, known, before)).flatMap { said =>
+        val (bad, good) = said.partitionMap(s => judge(s, p, base).left.map(Refused(s, _)))
+        val next = good.foldLeft(got) { case ((rules, examples, refused), item) => item match
+          case Item.Rule(r) =>
+            val fresh = r.copy(clauses = r.clauses.filterNot(c => rules.clauses.exists(_.copy(from = None) ==
+              c.copy(from = None))), solvers = r.solvers -- rules.solvers.keys)
+            (rules ++ fresh, examples, refused)
+          case Item.Worked(goal, quote) => (rules, (examples :+ (goal, quote)).distinct, refused) }
+        // kept even if mended since: what a reading lost must be seen
+        val told = (next._1, next._2, (next._3 ++ bad).distinct)
+        if bad.nonEmpty && left > 0 then one(p, told, left - 1, bad) else pure[Got, R](told) }
+    passages.foldLeft(pure[Got, R]((base, Vector.empty, Vector.empty)))((acc, p) =>
+      acc.flatMap(one(p, _, mends, Vector.empty))).map((rules, examples, refused) => prove(rules, examples, refused))
+
+  private enum Item:
+    case Rule(rules: Rules)
+    case Worked(goal: Term, quote: String)
+
+  private def flat(s: String) = s.replaceAll("\\s+", " ").trim.toLowerCase
+  private val numeral = """(?<![A-Za-z_#0-9.^])[0-9]+(\.[0-9]+)?""".r
+
+  /** WHAT THE TEXT ALLOWS: the words quoted are in it, its numbers are the quote's, its names are the passage's, and a
+   * clause says nothing of what its body does not find */
+  private def judge(sentence: String, p: Passage, base: Rules): Either[String, Item] =
+    def check(ok: Boolean, why: => String) = Either.cond(ok, (), why)
+    for
+      t <- Parse.term(sentence)
+      said <- t match
+        case Term.Struct("@", Vector(inner, Term.Struct(k @ ("stated" | "example"), Vector(Term.Text(q))))) =>
+          Right((inner, k, q))
+        case _ => Left("every sentence ends with @ stated(\"the book's words\") or @ example(\"the book's words\")")
+      (inner, kind, quote) = said
+      _ <- check(flat(quote).length >= 8 && flat(p.text).contains(flat(quote)), "the words quoted are not in the text")
+      _ <- numeral.findAllIn(inner.toString).filterNot(Set("0", "1", "2")).find(n =>
+        !inner.numbers.exists(Term.show(_).startsWith(n)) && !numeral.findAllIn(quote).contains(n))
+        .map(n => s"the number $n is not in the words quoted").toLeft(())
+      _ <- check(inner.numbers.forall(q => Set("0", "1", "2")(Term.show(q)) || numbered(quote, q)),
+        "a number, with its unit, is not in the words quoted")
+      _ <- check(!labels(inner), "write the sentence itself, not inside fact(…), rule(…) or example(…)")
+      item <- if kind == "example" then
+          for
+            _ <- check(inner.vars.isEmpty, "an example leaves nothing to find: put the book's answer in")
+            _ <- check(goals(inner).forall(k => k != Key(":-", 1)), "an example is a goal")
+          yield Item.Worked(inner, quote)
+        else Rules.read(t).flatMap(r =>
+          for
+            _ <- check(r.handlers.isEmpty && r.effects.isEmpty && r.meanings.paths.isEmpty,
+              "a book states clauses and solvers only")
+            _ <- r.clauses.flatMap(c => c.head.vars.diff(found(c.body))).headOption
+              .map(v => s"$v of the head is not found by the body").toLeft(())
+            _ <- r.clauses.flatMap(c => names(c.head)).find(n => !flat(p.text).contains(n.takeWhile(_ != '_').take(4)
+              .toLowerCase)).map(n => s"'$n' is not a word of the text").toLeft(())
+            _ <- r.clauses.map(_.key).find(k => base.effects.contains(k)).map(k => s"$k is asked of the world")
+              .toLeft(())
+          yield Item.Rule(r))
+    yield item
+
+  private def labels(t: Term) = t match
+    case Term.Struct(":-", Vector(h: Term.Struct, _)) => label(h.name)
+    case Term.Struct(n, _) => label(n)
+    case _ => false
+  private val label = Set("fact", "rule", "example")
+
+  /** the quantity is written in these words: a numeral and, for one with a unit, a unit that makes it so */
+  private def numbered(quote: String, q: Quantity): Boolean =
+    val n = """([0-9][0-9 ,]*(?:\.[0-9]+)?)\s*([A-Za-zΩµ/°^²³0-9*·]*)""".r
+    n.findAllMatchIn(quote).exists { m =>
+      val value = Rational.parse(m.group(1).replaceAll("[ ,]", ""))
+      value.exists(v => if q.dim.isNone then v == q.value
+        // the unit may be said in words the units do not know ("36 kilometres"): then the numeral, scaled, is enough
+        else okay.calc.Units.parse(m.group(2)).fold(scaled(v, q.value))(u => u.dim == q.dim && v * u.scale == q.value ||
+          scaled(v, q.value))) }
+  private def scaled(v: Rational, of: Rational): Boolean =
+    !v.isZero && (Vector(1, 60, 3600, 86400, 31536000).exists(k => v * Rational(k) == of) ||
+      (-12 to 12).exists(k => v * Rational(10).pow(k) == of) || v * Rational(BigInt(5), BigInt(18)) == of)
+
+  /** the names a term is made of, not its predicate's */
+  private def names(t: Term.Struct): Vector[String] =
+    def of(t: Term): Vector[String] = t match
+      case Term.Struct("[]", _) => Vector.empty
+      case Term.Struct(n, Vector()) => Vector(n)
+      case Term.Struct(_, args) => args.flatMap(of)
+      case _ => Vector.empty
+    t.args.flatMap(of)
+  private val control = Set(",", ";", "->", "not", "once", "sure", "~")
+  private def goals(t: Term): Vector[Key] = t match
+    case Term.Struct(n, args) if control(n) => args.flatMap(goals)
+    case Term.Struct("near" | "with", Vector(_, g)) => goals(g)
+    case Term.Struct("findall", Vector(_, g, _)) => goals(g)
+    case Term.Struct(n, args) => Vector(Key(n, args.size))
+    case _ => Vector.empty
+  /** the variables a body gives values: what is only denied or compared gives none */
+  private def found(t: Term): Vector[Term.Var] = t match
+    case Term.Struct("not" | "<" | ">" | "=<" | ">=" | "=:=" | "\\=", _) => Vector.empty
+    case Term.Struct(";", Vector(a, b)) => found(a).intersect(found(b))
+    case Term.Struct("->" | ",", args) => args.flatMap(found)
+    case other => other.vars
+
+  /** THE BOOK IS THE JUDGE: an example that comes out proves the rules it went by — if it was not said by the very
+   * words of a rule, and if a changed example does not come out as well (a rule that says yes to all proves nothing) */
+  private def prove(rules: Rules, worked: Vector[(Term, String)], refused: Vector[Refused]): Book =
+    def ask(g: Term) = Solve.alone(rules, g, steps = 20000)
+    val judged = worked.map { (goal, quote) =>
+      val got = ask(goal)
+      val ways = got.ways.filter(_.because.forall(a => a.kind == "stated" || a.kind == "rounded"))
+      val telling = changed(goal).exists(ask(_).verdict == Verdict.No)
+      (Example(goal, quote, ways.nonEmpty, if ways.nonEmpty then "" else
+        if got.open.isEmpty then "it does not follow" else got.open.mkString("; ")),
+        ways.headOption.filter(_ => telling).fold(Vector.empty)(_.quotes.filter(q => flat(q) != flat(quote)))) }
+    val all = rules.clauses.flatMap(_.from).map(_.quote) ++ rules.solvers.values.flatMap(_.from).map(_.quote)
+    // words two rules share do not tell which of them was used
+    val by = judged.flatMap(_._2).filter(q => all.count(_ == q) == 1).toSet
+    def mark(s: Option[Source]) = s.map(s => if by(s.quote) then s.copy(kind = "proved") else s)
+    val marked = rules.copy(clauses = rules.clauses.map(c =>
+      if c.body == Term.atom("true") then c else c.copy(from = mark(c.from))),
+      solvers = rules.solvers.map((k, d) => k -> d.copy(from = mark(d.from))))
+    val asked = marked.clauses.flatMap(c => goals(c.body)).distinct
+    Book(marked, judged.map(_._1), refused, asked.filterNot(k => Solve.words(k) || marked.byKey.contains(k) ||
+      marked.solvers.contains(k) || marked.effects.contains(k)))
+
+  /** the goal with one of its values another */
+  private def changed(t: Term): Vector[Term] = t match
+    case Term.Struct(n, args) => args.indices.toVector.flatMap(i => (args(i) match
+      case Term.Num(q) => Vector(Term.Num(Quantity(q.value * Rational(3) + Rational(1), q.dim)),
+        Term.Num(Quantity(-q.value - Rational(1), q.dim)))
+      case Term.Text(s) => Vector(Term.Text(s + "?"))
+      case Term.Struct(a, Vector()) => Vector(Term.atom("another " + a))
+      case more => changed(more)).map(x => Term.Struct(n, args.updated(i, x))))
+    case _ => Vector.empty

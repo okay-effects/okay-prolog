@@ -1,0 +1,7 @@
+Density is the mass of a body divided by its volume. A block of oak with a mass of 1400 kg and a volume of 2 cubic metres therefore has a density of 700 kg/m^3. A block of iron with a mass of 15800 kg and the same volume of 2 cubic metres has a density of 7900 kg/m^3.
+
+Oak is a wood, and iron is a metal. Every wood floats. Whatever floats can carry a sailor. So oak can carry a sailor. No sailor is asked to stand on iron.
+
+The pressure under water is the density of the water multiplied by the strength of gravity and by the depth. With a density of 1000 kg/m^3, a gravity of 9.81 m/s^2 and a depth of 10 m the pressure is 98100 Pa. Some captains believe that the sea is kinder at night.
+
+A ship is ready if it is loaded and its captain is aboard. The Aurora is a ship. The Aurora is loaded.
