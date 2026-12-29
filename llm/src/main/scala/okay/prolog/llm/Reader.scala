@@ -20,8 +20,8 @@ object Reader:
       |
       |- Names are lowercase English words of the passage, joined by _. Variables begin with a capital letter.
       |- Every variable of a rule's head is also in its body. A body is goals joined by commas; `not goal` denies.
-      |- An equality between quantities is a formula, never a rule, also when it is said in words ("the work is the change
-      |  in energy"). `values` has every quantity of it, each once, with its SI unit (1 for a pure number), called in
+      |- An equality between quantities is a formula, never a rule, also when it is said in words ("the work is the
+      |  change in energy"). `values` has every quantity of it, each once, with its SI unit (1 for a pure number), called in
       |  full words, not by a letter: what the passage says the letter stands for. The formula is written with these
       |  words, by + - * / ^, with one equality. An example of it is a goal whose
       |  name is the formula's left side and whose arguments are its values, in their order.
@@ -46,12 +46,15 @@ object Reader:
     "type" -> Json.Str("json_schema"), "json_schema" -> Json.obj("name" -> Json.Str(name),
       "schema" -> Json.fromText(schema)))))
   /** a unit is chosen: a model asked to write one writes `joule` */
-  private val units = Vector("1", "m", "m^2", "m^3", "kg", "s", "m/s", "m/s^2", "1/s", "Hz", "N", "N/m", "N*m", "J", "W",
-    "Pa", "kg/m^3", "kg*m/s", "kg*m^2", "m^3/s", "K", "J/K", "J/kg", "J/kg/K", "A", "V", "ohm", "C", "V/m", "mol", "kg/mol")
-  private val form = "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"quote\":{\"type\":\"string\"}," +
+  private val units = Vector("1", "m", "m^2", "m^3", "kg", "s", "m/s", "m/s^2", "1/s", "Hz", "N", "N/m", "N*m", "J",
+    "W", "Pa", "kg/m^3", "kg*m/s", "kg*m^2", "m^3/s", "K", "J/K", "J/kg", "J/kg/K", "A", "V", "ohm", "C", "V/m", "mol",
+    "kg/mol")
+  private val form = "{\"type\":\"array\",\"items\":{\"type\":\"object\"," +
+    "\"properties\":{\"quote\":{\"type\":\"string\"}," +
     "\"kind\":{\"enum\":[\"fact\",\"rule\",\"formula\",\"example\"]},\"sentence\":{\"type\":\"string\"}," +
     "\"values\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}," +
-    s"\"unit\":{\"enum\":[${units.map(u => s"\"$u\"").mkString(",")}]}},\"required\":[\"name\",\"unit\"],\"additionalProperties\":false}}}," +
+    s"\"unit\":{\"enum\":[${units.map(u => s"\"$u\"").mkString(",")}]}},\"required\":[\"name\",\"unit\"]," +
+    "\"additionalProperties\":false}}}," +
     "\"required\":[\"quote\",\"kind\",\"sentence\",\"values\"],\"additionalProperties\":false}}"
 
   /** the end less the beginning is a change, one quantity under one name however the book writes it */
@@ -61,7 +64,8 @@ object Reader:
       else (if m.group(2) == "final" then "" else "-1 * ") + s"change_in_${m.group(1)}")
     val vs = values.flatMap { (n, u) =>
       if s"\\b$n\\b".r.findFirstIn(f).nonEmpty then Some(n -> u)
-      else Some(s"change_in_${n.replaceAll("_(final|initial)$", "")}").filter(f.contains).map(_ -> u).orElse(Some(n -> u)) }
+      else Some(s"change_in_${n.replaceAll("_(final|initial)$", "")}").filter(f.contains)
+        .map(_ -> u).orElse(Some(n -> u)) }
     (f, vs.distinct)
 
   /** the language's own form is written by code: a model that knows the formula loses it in the brackets */
@@ -72,17 +76,19 @@ object Reader:
       val listed = j("values").list.toVector.map(v => v("name").string.trim -> v("unit").string.trim)
       def name(n: String) = n.trim.toLowerCase.replaceAll("[^a-z0-9]+", "_")
       val plain = listed.map(_._1).sortBy(-_.length).foldLeft(said)((f, n) => f.replace(n, name(n)))
-        .replace("⋅", "*").replace("·", "*").replace("×", "*").replace("one_half", "1/2").replaceAll("=\\s*-\\s*", "= -1 * ")
+        .replace("⋅", "*").replace("·", "*").replace("×", "*").replace("one_half", "1/2")
+        .replaceAll("=\\s*-\\s*", "= -1 * ")
         .replaceAll("\\s*\\^\\s*", "^")
       // `change_in(kinetic_energy)` is a quantity of its own, not a function
-      val ofs = """([a-z_]{5,})\(([a-z_]+)\)""".r.findAllMatchIn(plain).map(m => m.group(2) -> s"${m.group(1)}_${m.group(2)}").toMap
+      val ofs = """([a-z_]{5,})\(([a-z_]+)\)""".r.findAllMatchIn(plain)
+        .map(m => m.group(2) -> s"${m.group(1)}_${m.group(2)}").toMap
       val formula = ofs.foldLeft(plain) { case (f, (v, whole)) =>
         f.replace(s"${whole.stripSuffix(s"_$v")}($v)", whole) }
       val (law, given_) = changes(formula, listed.map((n, u) =>
         ofs.getOrElse(name(n), name(n)) -> (if u == "1/s" then "s^-1" else u)).distinct)
       val values = given_
-      s":- solver(${name(law.takeWhile(_ != '='))}(${values.map((n, u) => s"${name(n)}:${Term.text(u)}").mkString(", ")}), " +
-        s"formula(${Term.text(law)}))"
+      val places = values.map((n, u) => s"${name(n)}:${Term.text(u)}").mkString(", ")
+      s":- solver(${name(law.takeWhile(_ != '='))}($places), formula(${Term.text(law)}))"
     s"$text @ ${if kind == "example" then kind else "stated"}(${Term.text(j("quote").string)})."
 
   /** the sentences of a reply; one cut off by the limit is lost, and those before it are not */
@@ -99,7 +105,8 @@ object Reader:
   def by[R[_], Rest[_], A](p: A ! R)(using Split[Read, R, Rest], In[Llm, Rest]): A ! Rest =
     handle(p, Handler.general[Read, Rest, A, A](pure)([X] => (op: Read[X], k: X => A ! Rest) => op match
       case Read.Propose(passage, known, refused) =>
-        Llm.complete[Rest](held(say(task(passage, known, refused), 4000), "sentences", form)).flatMap(f => k(sentences(f.reply.content)))))
+        Llm.complete[Rest](held(say(task(passage, known, refused), 4000), "sentences", form)).flatMap(f =>
+            k(sentences(f.reply.content)))))
 
   /** the model as the world's `llm` and `choose` */
   def world[Rest[_]](using In[Llm, Rest]): Worlds.Handles[Rest] = Worlds.model[Rest]((question, options) =>

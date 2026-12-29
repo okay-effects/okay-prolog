@@ -62,7 +62,8 @@ object Main:
       println("compile <book.txt> <out dir> | ask <package dir> <question> | goal <package dir> <goal>")
       sys.exit(2)
 
-  private def rules(file: String): Rules = Rules.parse(Files.readString(Path.of(file))).fold(w => sys.error(w), identity)
+  private def rules(file: String): Rules = Rules.parse(Files.readString(Path.of(file))).fold(w => sys.error(w),
+      identity)
   private def lines(file: String) = Files.readString(Path.of(file)).linesIterator.map(_.split("\t")).toVector
 
   private def exam(a: Rules, b: Rules, joined: String, questions: String): Unit =
@@ -72,19 +73,25 @@ object Main:
     val names = Joined(a ++ b).quantities.map(_._1).distinct
     val marks = lines(questions).map { q =>
       val r = run(Llm.on(model)(Exam.read[Llm](names, q(2))))
-      println(s"\n[${q(0)}, ${q(1)}] ${q(2)}\n  asked ${r.target}, known ${r.known.map((n, v) => s"$n = ${Term.show(v)}").mkString(", ")}")
-      runs.map { (name, j) =>
-        val (found, denied) = run(Llm.on(model)(Exam.answers[Llm](j, r, q(2))))
+      println(s"\n[${q(0)}, ${q(1)}] ${q(2)}")
+      println(s"  asked ${r.target}, known ${r.known.map((n, v) => s"$n = ${Term.show(v)}").mkString(", ")}")
+      val none = (Vector.empty[(String, String, String)], Map.empty[Assumption, Boolean])
+      runs.foldLeft(none) { case ((done, before), (name, j)) =>
+        val (found, verdicts) = run(Llm.on(model)(Exam.answers[Llm](j, r, q(2), before)))
         val right = okay.calc.Quantity.parse(q(1))
+        def is(x: okay.calc.Quantity, y: okay.calc.Quantity) = x.dim == y.dim &&
+          (x.value - y.value).toBigDecimal.abs <= x.value.toBigDecimal.abs * BigDecimal("0.01")
         val mark = if found.isEmpty then "none" else if found.size > 1 then "several"
-          else if right.exists(x => x.dim == found.head.value.dim && ((x.value - found.head.value.value).toBigDecimal.abs <=
-            x.value.toBigDecimal.abs * BigDecimal("0.01"))) then "right" else "wrong"
-        println(s"  $name: $mark" + found.map(f => s"\n    ${f.steps.mkString("; ")}" + (if f.because.isEmpty then "" else
-          s"\n      on trust: ${f.because.filter(_.kind != "stated").map(_.toString).mkString("; ")}")).mkString)
-        denied.foreach(d => println(s"      does not hold here: $d"))
-        (q(0), name, mark) } }.flatten
+          else if right.exists(is(_, found.head.value)) then "right" else "wrong"
+        println(s"  $name: $mark")
+        found.foreach { f =>
+          println(s"    ${f.steps.mkString("; ")}")
+          val trust = f.because.filter(_.kind != "stated")
+          if trust.nonEmpty then println(s"      on trust: ${trust.mkString("; ")}") }
+        (done :+ (q(0), name, mark), verdicts) }._1 }.flatten
     println()
     for (need, name) <- marks.map(m => (m._1, m._2)).distinct do
-      println(s"needs $need, run on $name: ${marks.filter(m => m._1 == need && m._2 == name).groupBy(_._3).map((k, v) => s"${v.size} $k").mkString(", ")}")
+      val counts = marks.filter(m => m._1 == need && m._2 == name).groupBy(_._3).map((k, v) => s"${v.size} $k")
+      println(s"needs $need, run on $name: ${counts.mkString(", ")}")
 
   private def loaded(dir: String): Package = Package.load(Path.of(dir)).fold(w => sys.error(w), identity)

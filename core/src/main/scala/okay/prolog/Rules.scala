@@ -105,7 +105,8 @@ final case class Rules(clauses: Vector[Clause], handlers: Map[String, Vector[Cla
   lazy val byArity: Map[Int, Vector[Clause]] = clauses.groupBy(_.key.arity)
   lazy val byKey: Map[Key, Vector[Clause]] = clauses.groupBy(_.key)
   def ++(o: Rules): Rules = Rules(clauses ++ o.clauses, o.handlers.foldLeft(handlers) { case (all, (n, cs)) =>
-    all.updated(n, all.getOrElse(n, Vector.empty) ++ cs) }, effects ++ o.effects, o.solvers.values.foldLeft(solvers)(Declared.put),
+    all.updated(n, all.getOrElse(n, Vector.empty) ++ cs) }, effects ++ o.effects,
+        o.solvers.values.foldLeft(solvers)(Declared.put),
     meanings ++ o.meanings)
   def terms: Vector[Term] =
     effects.toVector.sortBy(_._1.toString).map((k, trust) => Term.of(":-", Term.of("effect",

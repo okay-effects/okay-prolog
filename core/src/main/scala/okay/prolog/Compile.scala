@@ -154,7 +154,8 @@ object Compile:
       val telling = changed(goal).exists(ask(_).verdict == Verdict.No)
       (Example(goal, quote, ways.nonEmpty, if ways.nonEmpty then "" else
         if got.open.isEmpty then "it does not follow" else got.open.mkString("; ")),
-        ways.headOption.filter(_ => telling).fold(Vector.empty)(_.quotes.map(_.quote).filter(q => flat(q) != flat(quote)))) }
+        ways.headOption.filter(_ => telling).fold(Vector.empty)(_.quotes.map(_.quote).filter(q =>
+            flat(q) != flat(quote)))) }
     val all = rules.clauses.flatMap(_.from).map(_.quote) ++ rules.solvers.values.flatMap(_.from).map(_.quote)
     // words two rules share do not tell which of them was used
     val by = judged.flatMap(_._2).filter(q => all.count(_ == q) == 1).toSet

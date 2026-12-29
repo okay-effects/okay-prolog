@@ -13,7 +13,8 @@ final case class Found(value: Quantity, steps: Vector[String], sources: Vector[S
 /**
  * SOLVERS JOINED BY THE QUANTITIES THEY SHARE: from the values known, each solver that lacks one gives it, until the
  * one asked is there. Two solvers meet where a value has the same name and dimension in both, or by an `Alias`. Nobody
- * writes the plan: it is what the books allow. A chain that gives one quantity two values contradicts what it stands on,
+ * writes the plan: it is what the books allow. A chain that gives one quantity two values contradicts what it stands
+ * on,
  * and is no answer.
  */
 final class Joined(val rules: Rules, aliases: Vector[Alias] = Vector.empty):
@@ -33,7 +34,8 @@ final class Joined(val rules: Rules, aliases: Vector[Alias] = Vector.empty):
     val zero = Quantity.parse("0").get
     val supposed: Have = laws.flatMap(l => Joined.angles(l.solver)).distinct.filterNot(known.contains).flatMap { n =>
       val why = Assumption("if", s"$n is 0: the two directions are one")
-      Option.when(!denied(why))((n, Dim.none) -> Vector(Found(zero, Vector(s"$n is taken to be 0"), Vector.empty, Vector(why))))
+      Option.when(!denied(why))((n, Dim.none) -> Vector(Found(zero, Vector(s"$n is taken to be 0"), Vector.empty,
+          Vector(why))))
     }.toMap
     val start: Have = supposed ++
       known.map((n, q) => (n, q.dim) -> Vector(Found(q, Vector.empty, Vector.empty, Vector.empty)))
@@ -45,10 +47,12 @@ final class Joined(val rules: Rules, aliases: Vector[Alias] = Vector.empty):
     /** a value found again by another way is kept only if it is another value */
     def add(have: Have, at: (String, Dim), f: Found): Have =
       val old = have.getOrElse(at, Vector.empty)
-      if given_(at) || old.size >= 4 || old.exists(o => near(o.value, f.value)) then have else have.updated(at, old :+ f)
+      if given_(at) || old.size >= 4 || old.exists(o => near(o.value, f.value)) then have else have.updated(at,
+          old :+ f)
     def round(have: Have): Have =
       val renamed = names.flatMap(al => Vector((al.a, al.b), (al.b, al.a)).flatMap((x, y) =>
-        have.toVector.filter(_._1._1 == x).flatMap { case ((_, d), fs) => if !quantities.contains((y, d)) then Vector.empty
+        have.toVector.filter(_._1._1 == x).flatMap { case ((_, d), fs) =>
+          if !quantities.contains((y, d)) then Vector.empty
           else fs.flatMap(f => together(f.at.toVector :+ ((y, d) -> f.value)).map(at => (y, d) -> f.copy(at = at,
             steps = f.steps :+ s"$y is taken to be $x",
             because = (f.because :+ al.why).distinct))) }))
@@ -61,7 +65,8 @@ final class Joined(val rules: Rules, aliases: Vector[Alias] = Vector.empty):
           l.solver.answer(args).toOption.toVector.flatten.flatMap(s => s.args(i) match
             case Term.Num(q) =>
               val from = l.from.toVector
-              together(w.values.flatMap(_.at).toVector :+ (l.places(i) -> q)).map(at => l.places(i) -> Found(q, (w.values.flatMap(_.steps).toVector :+
+              together(w.values.flatMap(_.at).toVector :+ (l.places(i) -> q)).map(at => l.places(i) -> Found(q,
+                  (w.values.flatMap(_.steps).toVector :+
                 s"${l.places(i)._1} = ${Term.show(q)} by ${l.name}").distinct,
                 (w.values.flatMap(_.sources).toVector ++ from).distinct,
                 (w.values.flatMap(_.because).toVector ++ from.filter(_.kind != "proved")
@@ -79,7 +84,8 @@ final class Joined(val rules: Rules, aliases: Vector[Alias] = Vector.empty):
 object Joined:
   /** the angles of a law: one no question gives may be supposed 0, under the condition that says so */
   private def angles(s: Solver): Vector[String] = s match
-    case f: Formula => f.places.collect { case (n, d) if d.isNone && s"(cos|sin)\\($n\\)".r.findFirstIn(s"${f.left} ${f.right}").nonEmpty => n }
+    case f: Formula => f.places.collect { case (n, d) if d.isNone &&
+      s"(cos|sin)\\($n\\)".r.findFirstIn(s"${f.left} ${f.right}").nonEmpty => n }
     case _ => Vector.empty
 
   /** for each name, the names that may be another word for it: of its dimension, and never met with it in one law, for

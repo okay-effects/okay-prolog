@@ -10,4 +10,7 @@
 - [ ] P5 `table`: a kind of solver over okay-datalog, for recursion that must end.
 - [ ] P6 A book of 10+ pages nobody here wrote: how much of it compiles, how much is wrong, by a person's look.
 - [ ] P7 Qwen3 (0.6B, 4B) running the calls: how often the right goal. Needs the gateway free: it switches models.
-- [ ] P8 Two books joined: names made to agree by bits, with the holes of one filled by the other.
+- [x] P8 Two books joined by formulas: names proposed by the model, conditions put to the question (concept §9, §10).
+- [ ] P8a What the exams showed: a law's quote must name its values; a law keeps its condition; verdicts by several
+      askings; each exam run 3+ times and its reasons judged, on a new set of questions.
+- [ ] P8b Facts and rules of two books joined, the holes of one filled by the other; bits propose the names.

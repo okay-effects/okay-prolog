@@ -159,7 +159,23 @@ config.json         the host; what is weights, what goes to the solver, and why
 - `No` means *it does not follow from the book*: "iron does not float" is said because the page never says that it does.
 - The last sentence to the person is the model's own. What the program said is printed above it, and an answer given
   without asking the program is marked so.
-- The names of two books agree only by chance, or by `~`. Making them agree is the open problem of joining books.
+- Which names of two books are one quantity, and whether a condition holds in a question, the model says, and its word
+  changes from run to run (§10). A false law with a quote and no example to catch it is used like a true one.
+- Joining (`Join`) is of formulas only. Facts and rules of two books meet by equal names or `~`.
+
+### Joining two books (*built*: `core/Join`, `qwen/Exam`)
+
+`Joined(rules, aliases).find(target, known)` goes from the values known, law by law, to the one asked: nobody writes the
+plan. Laws meet where a quantity has one name and dimension, or by an `Alias` the model proposed. Each answer has its
+steps, its books and its assumptions. What is exact in it:
+- a unit or a letter is refused as a quantity's name; `x_final - x_initial` is read as `change_in_x`;
+- two names met in one law are two quantities, and are not asked about;
+- a chain that gives one quantity two values is no answer;
+- several values are all shown: none is chosen silently.
+
+What the model says: `same` (both names must choose each other) and `if` (one side is enough). Each `if`, and each law
+used that no example proved, is put to the question: does it hold here? What does not is taken away; a verdict that
+cannot be read counts as no.
 
 ## 10. Measured
 
@@ -188,3 +204,33 @@ The six are the ones the mending was made on, so 6 of 6 is no estimate. The less
 not have must be refused, not answered "no"**, and what a model fills in must be a choice.
 
 Not measured: Qwen3 (it would switch the shared gateway's model), the block on a GPU, bits from real vectors.
+
+### Two chapters of physics
+
+2026-12-29, the same model. A = "Force, work, power" (A-level Physics), B = "Energy" (Physics Study Guide), Wikibooks.
+How many conclusions come only from both? Set 1 was written before any reading; set 2 after the first exam was seen and
+before what it showed was mended. "Several" means that more than one value was given.
+
+| questions needing both books | right | several | none | wrong |
+|---|---|---|---|---|
+| set 1, either book alone, or both with no names joined, first exam | 0 | 0 | 6 | 0 |
+| set 1, joined, first exam: nothing was tuned on it | 2 | 2 | 2 | 0 |
+| set 1, joined, after mending, run 1 | 5 | 0 | 1 | 0 |
+| set 1, joined, after mending, run 2 | 1 | 2 | 3 | 0 |
+| set 2, joined, run 1 (stopped by a crash after 7 of 8) | 3 | 2 | 2 | 0 |
+| set 2, joined, run 2 | 1 | 4 | 3 | 0 |
+
+- **Both books give what neither gives**: in set 2 a book alone, or both unjoined, answered 0 of 8 in both runs. Joined,
+  the right value was there in 5 of 7 and 5 of 8 (alone or among several).
+- **Runs 1 and 2 are of one reading and one method.** Run 2 only asks each condition once for a question, not once for
+  each program, and takes a reply cut short for a no. The difference is the model's verdicts (and its reading of a
+  question), so 5 of 6 is no result by itself: a verdict asked once is not to be relied on.
+- **A right number is not a right reason.** In run 1 motor, spring and pump got theirs by taking the change in *kinetic*
+  energy for the potential one; "lifted 2 m" was got by taking the height for the way, a badly made question (book B
+  alone "answers" it too). By a person's look 4 of the 8 right answers of run 1 are soundly derived.
+- **Most second values are a lost condition or a false law**: "ΔK = -ΔU" (only where no other force works) gives the
+  minus sign; `kinetic_energy = mass * velocity^2`, "read" from "K: Kinetic energy (J)", gives twice the power.
+- The four questions neither book answers were left unanswered in every run.
+
+Next: a law's quote must speak of its values, not only of its left side; a law keeps its condition as the book says it;
+verdicts by several askings, with the split shown; exams run several times, reasons judged and not numbers only.
