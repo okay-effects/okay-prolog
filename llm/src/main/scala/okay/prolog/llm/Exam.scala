@@ -123,8 +123,8 @@ object Exam:
     ask("").flatMap { j =>
       val out = left(question, j)
       if out.isEmpty then pure[Json, R](j) else ask(s"\n\nA first reading was ${j.render}\nIt leaves out what the " +
-        s"question tells with the number ${out.mkString(" and the number ")}. Read again: keep what is right, and put " +
-        "that too under its name, or under `none` if it is of no name.").map(k =>
+        s"question tells with the number ${out.mkString(" and the number ")}. Read again: keep what is right, " +
+        "and put that too under its name, or under `none` if it is of no name.").map(k =>
           if left(question, k).size < out.size && told(j).subsetOf(told(k)) then k else j) }.map { j =>
       val target = j("target").string
       // the asked quantity at another moment is not the asked one
@@ -163,8 +163,8 @@ object Exam:
     val schema = "{\"type\":\"object\",\"properties\":{\"which\":{\"enum\":[" +
       choices.map((c, _) => Json.Str(c).render).mkString(",") +
       "]}},\"required\":[\"which\"],\"additionalProperties\":false}"
-    val text = s"A question: $question\n\nIt tells the $name ${Functions.shown(r.known(x))} once. Which $name is that: " +
-      "the one something has at first, or the one it has at last, when what is told is over?\n" +
+    val text = s"A question: $question\n\nIt tells the $name ${Functions.shown(r.known(x))} once. Which $name " +
+      "is that: the one something has at first, or the one it has at last, when what is told is over?\n" +
       s"${choices.map((c, _) => s"- $c").mkString("\n")}\n" +
       "Do not solve the question. Reply as {\"which\":\"…\"}, the words of one line."
     Llm.complete[R](Reader.held(Reader.say(text, 100), "moment", schema)).map(f =>

@@ -419,3 +419,29 @@ none in sets 5–7 and r5 left 6 without an answer in sets
   Lorentz factor and the velocity again from both: a constant is not worked out now, nor a quantity from what was found
   by it.
 - Left: lifting gives a second value (the acceleration taken for that of gravity); a body thrown up has no answer.
+
+### Quanta
+
+2026-12-30, the same model. Two chapters more (`quantum.txt`, `hydrogen.txt`), joined to the physics above. Sets 12 and
+13 were written before the program was asked. The last time each set was asked:
+
+| sets | answerable | right | several, the right one among them | none | wrong |
+|---|---|---|---|---|---|
+| questions-12, 13: quanta, some with mechanics | 31 | 31 | 0 | 0 | 0 |
+| questions-5 to 11: mechanics and relativity | 124 | 123 | 0 | 0 | 1 |
+| questions, 2, 3, 4 and the Russian one | 53 | 46 | 4 | 2 | 1 |
+
+At first asking set 12 had 11 right and 3 several of 14, set 13 had 16 right and 1 several of 17. The second values were
+mended after that, so 31 of 31 flatters it. Both marked wrong are a minus that is true and was not asked for (−750 J,
+−12 N). The oldest sets stand as they did before the quanta.
+
+- **Joining spoiled what was right before.** Of the 17 of questions-11 one got a second value, and after the first mends
+  six answers of the older sets went wrong. New books must be examined on the old questions, not on their own.
+- **A longer list of names is read worse.** With the names of quanta in it, the model left out "compressed by 0.1 m", and
+  wrote "loses 90 J" without the minus. So code looks whether each number of a question was put somewhere, and asks
+  for it; and whether one number was taken for both the beginning and the end.
+- **What can be computed is not to be asked.** The model granted that a proton at 0.6c "has the speed of light".
+- The chapter itself is loose: it derives the wave of matter from `E = mc²` and says that this is no true derivation.
+- Wrongly answered: the wave of a *sound* of 440 Hz gets a second value, that of light ("it is a photon" was granted).
+  The wavelength of light, for which the key of set 3 says "none", is told rightly since the quanta.
+- Not there: wave functions, probabilities, spin, atoms with more than one electron. Such questions stay unanswered.
