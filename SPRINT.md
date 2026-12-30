@@ -18,10 +18,14 @@
       installed (2026-12-29); its trial door beside a running gateway: `okay-mlx books 8099`.
 - [x] P9a PLE rows trained on `practice` pairs of the physics program: no help on questions not trained on, some harm
       (concept §10), so not attached. The rows are kept in `runs/ple/rows`, outside git.
-- [ ] P9c Names made badly by the reading: `distribution` in m² for a radius squared, `work` beside `change_in_work`.
-      And a value whose unit is not one its name can have (`distance = 10 m/s`) is said, not taken.
+- [x] P9c Names and laws of a reading checked by code: what the formula does is in the words, letters are no names, a
+      unit fits its name, equalities left out are asked about, kinds join by their names (concept §10). Installed.
+- [ ] P10 Relativity: conditions that are computed (`velocity` far less than `speed_of_light`) in place of asked ones;
+      Newton's laws and relativity read, joined, examined at the border with the classical laws.
+- [ ] P11 Quanta, as far as formulas go: photon energy, de Broglie, photoeffect, hydrogen levels.
+- [ ] P8f A change where the quantity is zero at the end: `change = -1 * quantity`. A value that cannot be negative.
 - [ ] P9b Several books at once, `<model>+physics+chemistry`: their programs joined, their rows added.
-- [ ] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).
+- [x] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).
 - [ ] P8a What the exams showed: a law's quote must name its values; verdicts by several
       askings; each exam run 3+ times and its reasons judged, on a new set of questions.
 - [ ] P8b Facts and rules of two books joined, the holes of one filled by the other; bits propose the names.

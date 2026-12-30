@@ -319,5 +319,33 @@ elsewhere: `40 kg·s⁻²` and `12 секунд` had been lost by our code (mend
 the book's reading made badly (`distribution`, in m²) or made twice (`work`, `change_in_work`), which are the program's
 to mend, not the model's to learn.
 
+**A reading loses laws, and the names of two books miss one another** (2026-12-30). Several readings of the same two
+chapters, each joined and examined; the 27 questions of sets 1, 2, 3 and the Russian one that need both chapters:
+
+| program | right | several, the right one among them | none |
+|---|---|---|---|
+| the reading before, with the solver before | 17 | 9 | 1 |
+| new readings, each with something lost: a law, or the names of the other chapter | 1, 7, 8 | 0, 5, 5 | 26, 15, 14 |
+| kinds joined by their names, equalities asked about one by one: three readings | 15, 15, 16 | 11, 12, 9 | 1, 0, 2 |
+| the same three, a law's condition asked with the law | 23, 21, 23 | 3, 6, 2 | 1, 0, 2 |
+| the first two, a change being the quantity only where that is zero at the beginning | 24, 20 | 2, 7 | 1, 0 |
+
+No answer was wrong, and no question neither chapter answers was answered. These sets were looked at while the program
+was changed, so they flatter it. Set 4 (12 questions, 8 needing both) was written before the last change: the reading
+installed before 7 right and 1 several, the three new ones 7, 5, 6 right, 1, 3, 1 several and 0, 0, 1 none, all with the
+new solver. So the new readings are no better than the old one there; what is better is how it is solved and asked.
+
+What did it:
+- "The force is conservative" alone was granted to a motor; beside its law (the kinetic energy gained is the potential
+  energy lost) it was judged rightly in 7 of 7 cases tried.
+- `kinetic_energy_translational` is a kinetic energy by its name: code joins them, on a condition a question can answer.
+- What a formula does must be said in the words quoted (`mass * distribution` came of "describes mass and its
+  distribution"). The first form of this check took `-1 *` for a product and threw a true law away: the exams then
+  showed 26 of 27, for the law was also where the second values came from. A better number may be a loss.
+- Two quantities of one law are never one, nor by a chain of names.
+
+Left: a body thrown up or stopped (the energy is zero at the end, the sign is the other), and second values such as a
+negative height.
+
 Next: a law's quote must speak of its values, not only of its left side; a law keeps its condition as the book says it;
 verdicts by several askings, with the split shown; exams run several times, reasons judged and not numbers only.
