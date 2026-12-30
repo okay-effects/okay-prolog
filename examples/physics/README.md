@@ -14,7 +14,8 @@ speed of light are the relativistic ones: what the older chapters alone would sa
 
 Two more, fetched on 2026-12-30, also CC BY-SA 4.0, for quanta: `quantum.txt` (OCR A-Level Physics, Quantum physics) and
 `hydrogen.txt` (High School Chemistry, The Bohr Model; its sections up to the formula of the levels). For them `a` is the
-program of all the chapters above. `questions-12.tsv` was written before they were read by a model.
+program of all the chapters above. `questions-12.tsv` was written before they were read by a model, `questions-13.tsv`
+after the mends that set 12 had led to and before the program was asked.
 
 A question marked `-` in the older sets may have an answer since the newer chapters: the momentum of 3 kg at 2 m/s in
 `questions-2.tsv` and `questions-ru.tsv` is 6 kg m/s, which `newton.txt` says.
