@@ -1,0 +1,46 @@
+https://en.wikibooks.org/wiki/High_School_Chemistry/The_Bohr_Model
+High School Chemistry/The Bohr Model - Wikibooks, open books for an open world
+2026-12-30
+
+
+
+# Bohr Used Atomic Spectra to Develop His Model
+As a result, the wavelength (or color) of a light is related to the light's frequency which is, in turn, related to the light's energy. All of these relationships were summarized in the electromagnetic spectrum. Remember the smaller the wavelength of the light (blue end of the visible spectrum), the larger the frequency and the larger energy. Similarly, the larger the wavelength of the light (red end of the visible spectrum), the smaller the frequency and the smaller the energy.
+When Niels Bohr began thinking about the atom and atomic spectra in general, he was aware of the wave-particle duality of light that had just been discovered. He knew that a specific wavelength (or color) of light was related to the light's energy. As a result, Bohr realized that the lines of color appearing in an element's atomic spectrum corresponded not only to those wavelengths of light but also, to the specific frequencies and, more importantly, to the specific energies of light. The important question, then, was why the atoms were only emitting light at very specific energies. Niels Bohr realized that this unusual result could be explained by proposing what he termed energy levels. What are energy levels?
+
+# Electron Energy Is Quantized
+You have learned that a rock held above the ground would release potential energy as it fell. Niels Bohr realized that in order for atoms to release energy, there must be a similar "falling" process going on inside the atom. Since Bohr, like Rutherford, knew that the protons in the atom were bound up in the tiny nucleus, the obvious sub-atomic objects that could be "falling" inside the atom were the electrons. Therefore, Bohr proposed a model in which electrons circled around the nucleus and, on occasion, fell closer to the nucleus, releasing energy in the process. According to Bohr, the energy that came out of the atoms as their electrons fell towards the nucleus appeared as light. This light, he argued, produced the atomic spectra that could be seen whenever electric current was passed through an element.
+Of course, none of Bohr's arguments thus far explain why only certain energies appear in each element's atomic spectrum. If you hold a rock above the ground and drop it, it will release a specific amount of energy. If you raise that rock higher by a tiny amount, it will release slightly more energy. If you lower that rock by a tiny amount, it will release slightly less energy. In fact, it would seem you can get that rock to release any quantity of energy that you'd like, just by raising and lowering it to different levels above ground. But with electrons, the situation is clearly different. With electrons, it seems as if there are only a few levels from which electrons can fall. At least, that's what Bohr decided, and that's why he proposed the existence of the atomic energy level.
+According to Bohr, the electrons in an atom were only allowed to exist at certain energy levels. The electrons could jump from a lower level to a higher level when they gained energy (which they could get from a passing electric current, electric spark, heat, or light), and they could drop from a higher level to a lower level when they lost energy (which they released in the form of light). Most importantly, though, the electrons could not exist in between the allowed energy levels. Many people have compared Bohr's energy levels to a set of stairs. Think about a child jumping up and down a set of stairs. The child can rest at any one of the stairs and stay there. If he puts energy in, he can jump up to a higher stair. If he allows himself to fall, he can drop to a lower stair. The child cannot, however, hover at a level in between two of the stairs, just as an electron cannot hover in between two of the atom's energy levels.
+Bohr developed his energy level model further using principles from physics. In physics, the energy of a positive charge and a negative charge depends on the distance between them. Therefore, Bohr decided that his energy levels must correspond to orbits, or circular paths centered around the nucleus of the atom. Since an electron that was trapped in one of these orbits remained a constant distance from the nucleus, Bohr stated that within an orbit an electron had a constant energy. Of course, the fact that only certain energy levels were allowed, also meant that only certain orbits were allowed. Figure 5.16 shows a schematic illustration of Bohr's model. In the diagram, each circle from n = 1 to n = 4 is an allowed orbit.
+Notice how the negative electron, in any given orbit, is always the same distance from the positive nucleus at any place on the orbit. As a result electrons within an orbit always have the same energy. When an electron is hit by electricity, it can gain energy and can be bumped up to a higher energy orbit further away from the nucleus. On the other hand, when an electron loses energy, it falls back down to a lower energy orbit closer to the nucleus. The electron can never exist at distances in between allowed orbits. Notice how this limits the number of different transitions that the electron can make. Because the electron can only exist in certain orbits, and thus can have only certain energies, we say that the energy of the electron is quantized.
+
+# Bohr Used a Formula to Determine Allowed Energy Levels
+Although Bohr's descriptive model of atomic orbits gives a nice explanation as to why atoms should have discontinuous atomic spectra, it's hard to test experimentally. Luckily, using advanced physics, the Bohr model can be used to derive a mathematical expression for the energies of the allowed orbits in the hydrogen atom. As you'll see in the next section, the energies of these orbits actually determine which wavelengths of light appear in hydrogen's atomic spectrum, meaning that Bohr's model can, in fact, be tested experimentally. The equation predicting the energies of the allowed hydrogen orbits is:
+E_n = (-Rhc)/(n^2)
+Here E_n is the energy of the nth orbit (in other words the energy of the 1^(st), 2^(nd), 3^(rd), 4^(th), etc. orbit), R is the Rydberg constant for hydrogen (which always has the value R = 1.097 × 10^(7) m^(−1)), h is Planck's constant (which always has the value h = 6.63 × 10^(−34) J · s), c is the speed of light (which always has the value c = 3.00 × 10^(8) m/s, and n is the number of the orbit you are interested in. n can have any integer value (no decimals!) from 1 to infinity, n = 1, 2, 3, 4 … ∞. As was shown in Figure 5.16, n = 1 is the orbit closest to the atomic nucleus, n = 2 is the next orbit out, n = 3 is the one after that, and so on. In other words, n increases with increasing distance from the nucleus. Let's take a look at several examples using this equation.
+What is the energy of the 3^(rd) allowed orbit in the hydrogen atom?
+Solution:
+Planck's constant, h = 6.63 × 10^(−34) J · s
+Rydberg constant for hydrogen R = 1.097 × 10^(7) m^(−1) (Notice how you do not need to be given h, R, or c, since they are all constants)
+speed of light, c = 3.00 × 10^(8) m/s
+n = 3
+E_n = (-R × h × c)/(n^2)
+E_n = -((1.097 × 10^7 m^-1) × (6.63 × 10^(-34) J⋅ s) × (3.00 × 10^8 m/s))/((3)^2)
+E_n = -((7.27 × 10^(-27) J⋅ s) × (3.00 × 10^8 m/s))/(9)
+E_n = -((2.18 × 10^(-18) J))/(9)
+E_n = -2.42 × 10^(-19) J
+(Be careful not to drop the negative sign! These energies should always be negative.)
+What is the energy of the 2^(nd) allowed orbit in the hydrogen atom?
+Solution:
+Planck's constant, h = 6.63 × 10^(−34) J · s
+Rydberg constant for hydrogen R = 1.097 × 10^(7) m^(−1) (Notice, again, how you do not need to be given h, R, or c, since they are all constants)
+speed of light, c = 3.00 × 10^(8) m/s
+n = 2
+E_n = (-R × h × c)/(n^2)
+E_n = -((1.097 × 10^7 m^-1) × (6.63 × 10^(-34) J⋅ s) × (3.00 × 10^8 m/s))/((2)^2)
+E_n = -((7.27 × 10^(-27) J⋅ s) × (3.00 × 10^8 m/s))/(4)
+E_n = -((2.18 × 10^(-18) J))/(4)
+E_n = -5.45 × 10^(-19) J
+(Again, be careful not to drop the negative sign!)
+At the moment, these probably seem like fairly boring calculations, but in the next section, we'll see how energy level calculations like the two above can actually be used to predict the atomic spectrum of hydrogen. When scientists first did this in the early 1900s, they were amazed at how well this simple equation predicted the colors of light emitted by hydrogen atoms.

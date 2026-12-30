@@ -1,0 +1,95 @@
+https://en.wikibooks.org/wiki/OCR_A-Level_Physics/Electrons,_Waves_and_Photons_NEW_SPECIFICATION/Quantum_physics
+OCR A-Level Physics/Electrons, Waves and Photons NEW SPECIFICATION/Quantum physics - Wikibooks, open books for an open world
+2026-12-30
+
+
+
+# The photon model
+Electromagnetic waves travel through space as waves, which is shown by their ability to diffract and interfere. However, when waves interact with matter, they do so as packets of discrete energy called quanta. A quantum of electromagnetic energy is called a photon.
+The energy of a photon E_γ is related to the frequency f of the electromagnetic radiation it represents by the following equation;
+E_γ=hf
+Where h is the Planck constant which is equal to 6.63×10^(-34) Js.
+Frequency is related to wavelength λ by the following equation;
+v=λ f
+Where v is the speed of the wave. All photons travel at the speed of light in a vacuum c, therefore for a photon;
+c=λ f
+f=(c)/(λ)
+∴ E_γ=(hc)/(λ)
+Where λ is the wavelength of the photon and c is the speed of light in a vacuum which is equal to 3×10^8 ms^(-1).
+
+# The electronvolt
+The electronvolt (eV) is a unit of energy smaller that the Joule (J) which is more convenient for calculations at the quantum level. The electronvolt is defined as the energy gained by an electron accelerated through a potential difference of one Volt. Voltage V is defined as the energy transferred W per unit charge Q, which can be rearranged as;
+W=VQ
+For an electronvolt, the voltage is equal to one Volt, and the charge is equal to the charge of an electron e, therefore;
+W=1× e
+1 eV =1.6× 10^(-19)J
+
+# Calculating h using LEDs
+Light emitting diodes (LEDs) emit waves of light, and therefore photons. However, LEDs are diodes, so will only begin allowing current through them once a certain voltage V_c called the threshold voltage is exceeded. Photons are emitted when the voltage of the circuit is equal to the threshold voltage and when electrons in the LED lose energy.
+Therefore the energy lost by electrons is roughly equal to the energy gained by the photons. This is only an approximation because no LED is 100% efficient. We can use this to find an approximation for the Planck constant, h.
+E_e≈ E_γ
+eV_c≈ (hc)/(λ)
+V_c≈ ((hc)/(e))(1)/(λ)
+V_c∝ (1)/(λ)
+Therefore, the greater the threshold frequency of the LED, the smaller the wavelength of the emitted photons of light. Plotting V_c on the y-axis and (1)/(λ) on the x-axis of a graph will give a straight line which passes roughly through the origin. The gradient m of the line would be defined by the following relationship;
+m≈ (hc)/(e)
+So rearranging for h we get;
+h≈ (me)/(c)
+
+# The photoelectric effect
+The photoelectric effect is the phenomenon by which the absorption of EM radiation of sufficiently high frequency by a metal induces the emission of electrons from the surface. Electrons emitted by this phenomenon are known as photoelectrons.
+
+# The gold-leaf electroscope experiment
+The photoelectric effect can be demonstrated using a gold-leaf electroscope. In this experiment, the metal plate, stem and leaf are charged negatively to begin with. The like charges repel such that the gold leaf rises. If the metal plate is discharged, the gold leaf will collapse back to a vertical position.
+When visible light, no matter the intensity, is directed towards the metal plate, the gold leaf stays risen. When UV light, even at very low intensities, is directed towards the metal plate, the gold leaf collapses. Therefore the intensity of the EM radiation incident on the metal plate does not affect the emission of electrons, but the frequency of the light does. This proves that the incident light must arrive in discrete packets (photons) and that the plate will only emit electrons if the energy of the photons is above a certain threshold.
+The energy of a photon must be great enough to liberate an electron from the electrostatic influence of atomic protons.
+
+# Einstein's photoelectric equation
+Albert Einstein derived an equation to describe the results of the gold-leaf electroscope experiment and the photoelectric effect. This is known as the photoelectric equation, and states that the energy E_γ of an incident photon is equal to sum of: the minimum energy required to liberate an electron from the surface of the metal, φ (also known as the work function); and the maximum kinetic energy that electron has on release, KE_max.
+E_γ = φ + KE_max
+hf = φ + KE_max
+When the energy of the photon is less than the work function, no electrons are emitted. When the energy of the photon is equal to or greater than the work function, electrons will be emitted.
+
+# Threshold frequency
+The threshold frequency f_0 is the minimum frequency a photon has to have to be able to liberate an electron from the surface of the metal. Thus, when f = f_0, KE_max=0.
+∴ hf_0 = φ
+f_0 = (φ)/(h)
+
+# Threshold wavelength
+The threshold frequency λ_0 is the minimum wavelength a photon has to have to be able to liberate an electron from the surface of the metal. Thus, when λ= λ_0, KE_max=0.
+∴ (hc)/(λ_0) = φ
+hc = φλ_0
+λ_0=(hc)/(φ)
+
+# Maximum velocity of a liberated photoelectron
+The kinetic energy of a particle and the velocity of a particle are related by the equation;
+E_k = (1)/(2)mv^2
+A liberated electron has a maximum kinetic energy KE_max which is therefore related to its maximum velocity v_max by the equation;
+KE_max = (1)/(2)m_e(v_max)^2
+∴ hf-φ = (1)/(2)m_e(v_max)^2
+v_max=sqrt((2(hf-φ))/(m_e))
+Where m_e is the mass of an electron which is equal to 9.11×10^(-31)kg.
+
+# Wave-particle duality
+We already know that EM radiation can behave as both waves and particles. In 1923, Louis de Broglie proposed that all matter, including electrons, has a dual wave-particle nature.
+
+# Electron diffraction
+The wave-particle duality of electrons can be proved using an electron diffraction tube. Electrons are accelerated through a thin sheet of graphite which acts as a diffraction grating, producing a pattern of rings on the screen. This pattern shows that electrons must interfere constructively and destructively to form maxima and minima respectively. This implies that the electrons must have a phase difference, implying that they behave as waves.
+Because the electrons diffract, the wavelength of the electrons must be similar to the size of the gap between carbon atoms in the graphite.
+
+# The de Broglie equation
+A particle travelling through space with momentum p has an associated wavelength λ given by the de Broglie equation;
+λ=(h)/(p)=(h)/(mv)
+Where h is the Planck constant which is equal to 6.63×10^(-34) Js.
+This can be validated by measuring the gap between carbon atoms in graphite, which has a similar order of magnitude to the predicted de Broglie wavelength of an electron when the electron is travelling with the correct velocity v that causes diffraction.
+
+# 'Derivation' the de Broglie equation
+The de Broglie equation can be 'derived' using the energy of a photon and Einstein's mass-energy equation. However, this is not a 'true' derivation because in order to be applied to objects whose speed is not equal to the speed of light in a vacuum, we need to change our notation from c to v in the final step, which ignores the fact that Einstein's mass-energy equation uses c as a constant.
+E=mc^2
+E=(hc)/(λ)
+∴ (hc)/(λ)=mc^2
+(h)/(λ)=mc
+(λ)/(h)=(1)/(mc)
+λ=(h)/(mc)
+λ=(h)/(p)=(h)/(mv)
+

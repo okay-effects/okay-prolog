@@ -11,6 +11,11 @@ that of these three. `questions-5.tsv` was written before they were read, and th
 seen; `questions-6.tsv` was written after those mends and before any program answered it. In both, the answers near the
 speed of light are the relativistic ones: what the older chapters alone would say there is a wrong answer.
 `questions-7.tsv` was written after the code was mended by what questions-6 showed, and before any program answered it.
+
+Two more, fetched on 2026-12-30, also CC BY-SA 4.0, for quanta: `quantum.txt` (OCR A-Level Physics, Quantum physics) and
+`hydrogen.txt` (High School Chemistry, The Bohr Model; its sections up to the formula of the levels). For them `a` is the
+program of all the chapters above. `questions-12.tsv` was written before they were read by a model.
+
 A question marked `-` in the older sets may have an answer since the newer chapters: the momentum of 3 kg at 2 m/s in
 `questions-2.tsv` and `questions-ru.tsv` is 6 kg m/s, which `newton.txt` says.
 `questions-8.tsv` to `questions-11.tsv` were each written likewise, after the mends the set before had led to. The

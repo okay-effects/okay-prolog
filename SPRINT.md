@@ -28,7 +28,9 @@
 - [x] P10c A law has several conditions: F = ma of constant mass and of low speeds; the reader keeps both.
 - [x] P10d A law of one moment holds at the beginning too (`at_first_…`): a change is computed, not taken on trust;
   where a place is counted from is a choice (`initial_position` is 0 unless told).
-- [ ] P11 Quanta, as far as formulas go: photon energy, de Broglie, photoeffect, hydrogen levels.
+- [ ] P11 Quanta, as far as formulas go: photon energy, de Broglie, photoeffect, hydrogen levels. Chapters and
+      questions-12 are there; to do: readings (`runs/quanta/read.sh r1`), join to runs/relativity/r4k/ab.pl, exam; then a
+      numeric Schrödinger solver behind `facts`.
 - [ ] P8f A change where the quantity is zero at the end: `change = -1 * quantity`. A value that cannot be negative.
 - [ ] P9b Several books at once, `<model>+physics+chemistry`: their programs joined, their rows added.
 - [x] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).
