@@ -178,8 +178,9 @@ object Compile:
   /** a law is of quantities called in words: a unit is no quantity, and a letter means another thing in each book */
   private def unnamed(name: String): Option[String] =
     if units(name.stripSuffix("s")) then Some(s"'$name' is a unit, not a quantity: how a unit is defined is no law")
-    else if name.length < 3 || name.split('_').exists(p =>
-        p.length == 1 || greek(p) || (p.length == 2 && !small(p))) then
+    // `lorentz_gamma_factor` is called so in full words; `delta_time` is not
+    else if name.length < 3 || name.split('_').count(p => p.length > 2 && !greek(p)) < 2 &&
+        name.split('_').exists(greek) || name.split('_').exists(p => p.length == 1 || (p.length == 2 && !small(p))) then
       Some(s"'$name' is a letter: call the quantity in full words, as the passage does")
     else None
   private val greek = ("alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma " +
