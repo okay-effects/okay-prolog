@@ -13,6 +13,6 @@ speed of light are the relativistic ones: what the older chapters alone would sa
 `questions-7.tsv` was written after the code was mended by what questions-6 showed, and before any program answered it.
 A question marked `-` in the older sets may have an answer since the newer chapters: the momentum of 3 kg at 2 m/s in
 `questions-2.tsv` and `questions-ru.tsv` is 6 kg m/s, which `newton.txt` says.
-`questions-8.tsv` and `questions-9.tsv` were each written likewise, after the mends the set before had led to. The
+`questions-8.tsv`, `questions-9.tsv` and `questions-10.tsv` were each written likewise, after the mends the set before had led to. The
 answer to "how much energy does it lose" is written as the change, with its minus, from questions-9 on: that is what
 the program gives, saying the loss beside it. In questions-8 it was written without, and is counted as wrong there.

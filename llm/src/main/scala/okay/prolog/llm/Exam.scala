@@ -178,7 +178,8 @@ object Exam:
         s"before it changes; `${n.stripPrefix("initial_")}` is the one it has after, or where nothing changes it.\n")
     "Read the question: the values it gives and the one it asks for. Do not solve it, and do not add " +
       "values it does not say. It may ask in everyday words: how heavy is a mass, how fast a velocity, how far a " +
-      "distance or a displacement, how long a time or a length; `0.5c`, half the speed of light, is a velocity. " +
+      "distance or a displacement, how long a time or a length; `0.5c`, half the speed of light, is a velocity; what stops or " +
+      "is at rest has then a velocity of 0 m/s. " +
       "`none` is for what is not among the names.\n" +
       begins.mkString +
       s"The names: ${names.mkString(", ")}\n" +

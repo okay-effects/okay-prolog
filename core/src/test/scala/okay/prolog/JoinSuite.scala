@@ -392,7 +392,8 @@ class JoinSuite extends munit.FunSuite:
       :- same(work, total_energy) when holds("b").
       :- same(change_in_kinetic_energy, total_energy) when holds("c")."""))
     def pair(a: String, b: String) = whole.same.exists(s => Set(s.a, s.b) == Set(a, b))
-    assert(pair("work", "kinetic_energy") && pair("change_in_kinetic_energy", "kinetic_energy"), whole.same.toString)
+    // that the work is the energy is asked as what it says: that there was none at first
+    assert(!pair("work", "kinetic_energy") && pair("change_in_kinetic_energy", "kinetic_energy"), whole.same.toString)
     assert(!pair("work", "total_energy") && !pair("change_in_kinetic_energy", "total_energy"), whole.same.toString)
   }
 
@@ -524,4 +525,17 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(values(ask(r, goal, yes = conditions)), Set("4[m/s]"))
     for c <- conditions do assertEquals(ask(r, goal, yes = conditions - c, no = Set(c)).verdict, Verdict.Unknown, c)
     assertEquals(values(ask(r, s"find(work, [$push, angle = 0], V)", yes = conditions)), Set("400[J]"))
+  }
+
+  test("a loss is not taken for a gain by calling the work an energy") {
+    val r = Joined.ready(rules(":- solver(k(kinetic_energy:\"J\", mass:\"kg\", velocity:\"m/s\"), " +
+      "formula(\"kinetic_energy = 1/2 * mass * velocity^2\")) @ proved(\"k\", \"B\"). " +
+      ":- solver(w(work:\"J\", change_in_kinetic_energy:\"J\"), formula(\"work = change_in_kinetic_energy\")) " +
+      "@ proved(\"w\", \"B\"). :- same(work, kinetic_energy) when holds(\"the number for work is that for it\")."))
+    assert(!r.same.exists(s => Set(s.a, s.b) == Set("work", "kinetic_energy")), r.same.toString)
+    // it slides at 4 m/s until it stops: only that there was no energy at first gives a value, and that is refused
+    val which = collection.mutable.Set[String]()
+    val q = "find(change_in_kinetic_energy, [mass = 50[kg], velocity = 4[m/s]], V)"
+    assertEquals(values(ask(r, q, asked = which += _)), Set.empty)
+    assert(which.exists(_.contains("the kinetic energy is zero at the beginning")), which.toString)
   }

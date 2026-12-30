@@ -254,11 +254,14 @@ object Joined:
     def moves(s: Same) = !stays(s.a) && !stays(s.b) && first(s.a) == first(s.b) &&
       ((!heavy(s.a) && !heavy(s.b)) || (kind(s.a, s.b) && kind(s.b, s.a)))
     val known = changes(whole).filter(moves)
+    // "work = change_in_energy": that the work is the energy says that there was none at first, and is asked so
+    val round = laws.values.map(_.solver).collect { case Formula(_, Expr.Var(x), Expr.Var(c)) if change_(c) => x -> c }
+      .flatMap((x, c) => known.filter(_.a == c).map(s => Set(x, s.b))).toSet
     whole.copy(effects = r.effects.updated(Key("holds", 1), "said"),
       defaults = r.defaults ++ angles.map(n => Default(n, Quantity.parse("0").get,
         Some(holds(s"$n is 0, the two directions are one")), None)) ++ origins(r),
       same = (r.same.filterNot(known.contains).filterNot(s =>
-        s.when.nonEmpty && (!moves(s) || apart(whole, s.a, s.b) || wholes(whole)(Set(s.a, s.b)) ||
+        s.when.nonEmpty && (!moves(s) || round(Set(s.a, s.b)) || apart(whole, s.a, s.b) || wholes(whole)(Set(s.a, s.b)) ||
           partly(whole)(s) || unlike(whole)(s.a, s.b))) ++
         sizes(whole) ++ known).distinct)
 

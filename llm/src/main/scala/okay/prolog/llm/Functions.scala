@@ -141,7 +141,8 @@ object Told:
   def inWords[R[_]](told: Told, question: String)(using In[Llm, R]): Option[String] ! R = told.values match
     case Vector(value) =>
       val text = s"A question: $question\n\nIts answer was computed: ${told.name} = $value${told.less}. Tell it to " +
-        "the one who asked in one short sentence, in the language of the question. Keep the number as it is; add nothing."
+        "the one who asked in one short sentence, in the language of the question. Keep the number as it is; " +
+        "add nothing."
       Llm.complete[R](Reader.say(text, 120)).map { f =>
         val said = f.reply.content.trim
         def numbers(s: String) = number.findAllIn(s).map(_.replace(',', '.')).toSet
