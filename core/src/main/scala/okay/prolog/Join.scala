@@ -157,9 +157,25 @@ object Joined:
     j.quantities.filterNot(_._2.isNone).map((x, d) => x -> j.quantities.collect {
       case (y, `d`) if y != x && !two(Set(x, y)) && !starts(x, y) && !starts(y, x) => y }).filter(_._2.nonEmpty)
 
-  private def starts(change: String, of: String) = change == s"change_in_$of" || change == s"change_$of"
+  private def starts(change: String, of: String) = changed(change).exists(w => !change_(of) && kind(of, w))
+  private def change_(name: String) = changed(name).nonEmpty
+  /** what a change is a change of */
+  private def changed(name: String): Option[String] =
+    Vector("change_in_", "change_of_", "change_").find(name.startsWith).map(name.stripPrefix)
+  /** `kinetic_energy_translational` is a kinetic energy, and an energy: it has all the words of the wider name */
+  private def kind(narrow: String, wide: String): Boolean =
+    def words(s: String) = s.split('_').toSet -- Set("total", "of", "the")
+    words(wide).nonEmpty && words(wide).subsetOf(words(narrow))
   /** known from the names, no model is asked */
   private def changes(r: Rules): Vector[Same] =
     val all = Joined(r).quantities
-    for (x, d) <- all; (y, e) <- all if d == e && starts(x, y) yield
-      Same(x, y, Some(holds(s"$y is zero at the beginning, or at the end")), None)
+    def said(n: String) = n.replace('_', ' ')
+    val from = for (x, d) <- all; (y, e) <- all if d == e && starts(x, y) yield
+      val what = changed(x).getOrElse(x)
+      Same(x, y, Some(holds((if what == y then "" else s"the only ${said(what)} that changes is the ${said(y)}, and ") +
+        s"the ${said(y)} is zero at the beginning, or at the end")), None)
+    // the wider name is the narrower where nothing else of it is there
+    val kinds = for (x, d) <- all; (y, e) <- all if x != y && d == e && !d.isNone && !change_(x) && !change_(y) &&
+        kind(y, x) && !kind(x, y) && !met(r)(Set(x, y)) yield
+      Same(x, y, Some(holds(s"the only ${said(x)} here is the ${said(y)}")), None)
+    from ++ kinds

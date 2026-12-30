@@ -43,11 +43,14 @@ object Compile:
           case Item.Worked(goal, quote) => (rules, (examples :+ (goal, quote)).distinct, refused) }
         // kept even if mended since: what a reading lost must be seen
         val told = (next._1, next._2, (next._3 ++ bad).distinct)
-        val lost = unread(p, told._1, told._3)
-        if (bad ++ lost).nonEmpty && left > 0 then one(p, told, left - 1, bad ++ lost)
-        else pure[Got, R](told.copy(_3 = told._3 ++ lost)) }
+        if bad.nonEmpty && left > 0 then one(p, told, left - 1, bad) else pure[Got, R](told) }
+    // each equality left out is asked about by itself: of a list of them a reader leaves out the same ones again
+    def whole(p: Passage, got: Got): Got ! R = one(p, got, mends, Vector.empty).flatMap(first =>
+      unread(p, first._1, first._3).filterNot(_.sentence.contains('∫')).foldLeft(pure[Got, R](first))((acc, l) =>
+        acc.flatMap(g => if unread(p, g._1, g._3).contains(l) then one(p, g, mends, Vector(l)) else pure[Got, R](g))))
+      .map(g => g.copy(_3 = g._3 ++ unread(p, g._1, g._3)))
     passages.foldLeft(pure[Got, R]((base, Vector.empty, Vector.empty)))((acc, p) =>
-      acc.flatMap(one(p, _, mends, Vector.empty))).map((rules, examples, refused) => prove(rules, examples, refused))
+      acc.flatMap(whole(p, _))).map((rules, examples, refused) => prove(rules, examples, refused))
 
   /** THE EQUALITIES OF A PASSAGE NOTHING WAS READ FROM: a reader forgets a law now and then, and says nothing of it */
   private def unread(p: Passage, rules: Rules, refused: Vector[Refused]): Vector[Refused] =

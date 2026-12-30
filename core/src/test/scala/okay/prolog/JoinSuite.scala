@@ -175,6 +175,23 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(values(ask(r, "find(now, [change = 1[m], height = 3[m]], V)", yes = all)), Set("2[m]", "3[m]"))
   }
 
+  test("names tell the kinds: a change is of the one kind that changes, where that is granted") {
+    val r = Joined.ready(rules("""
+      :- solver(work(work:"J", change_in_total_energy:"J"), formula("work = change_in_total_energy"))
+        @ proved("w", "A").
+      :- solver(lift(potential_energy_gravity:"J", weight:"N", height:"m"),
+        formula("potential_energy_gravity = weight * height")) @ proved("p", "B").
+      :- solver(motion(kinetic_energy_translational:"J", mass:"kg", speed:"m/s"),
+        formula("kinetic_energy_translational = 1/2 * mass * speed^2")) @ proved("k", "B")."""))
+    assertEquals(r.same.map(s => Set(s.a, s.b)).toSet, Set(Set("change_in_total_energy", "potential_energy_gravity"),
+      Set("change_in_total_energy", "kinetic_energy_translational")))
+    val lifted = "the only total energy that changes is the potential energy gravity, and the potential energy " +
+      "gravity is zero at the beginning, or at the end"
+    val goal = "find(work, [weight = 10[N], height = 3[m]], V)"
+    assertEquals(values(ask(r, goal, yes = Set(lifted))), Set("30[J]"))
+    assertEquals(ask(r, goal, no = Set(lifted)).verdict, Verdict.Unknown)
+  }
+
   test("made ready: laws no example proves, angles and changes get their conditions, in the program's own text") {
     val r = Joined.ready(b ++ rules("""
       :- solver(work(work:"J", force:"N", way:"m", angle:"1"),
