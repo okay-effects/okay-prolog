@@ -186,7 +186,7 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(r.same.map(s => Set(s.a, s.b)).toSet, Set(Set("change_in_total_energy", "potential_energy_gravity"),
       Set("change_in_total_energy", "kinetic_energy_translational")))
     val lifted = "the only total energy that changes is the potential energy gravity, and the potential energy " +
-      "gravity is zero at the beginning, or at the end"
+      "gravity is zero at the beginning"
     val goal = "find(work, [weight = 10[N], height = 3[m]], V)"
     assertEquals(values(ask(r, goal, yes = Set(lifted))), Set("30[J]"))
     assertEquals(ask(r, goal, no = Set(lifted)).verdict, Verdict.Unknown)

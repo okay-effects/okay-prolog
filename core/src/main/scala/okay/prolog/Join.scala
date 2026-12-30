@@ -179,7 +179,7 @@ object Joined:
     val from = for (x, d) <- all; (y, e) <- all if d == e && starts(x, y) yield
       val what = changed(x).getOrElse(x)
       Same(x, y, Some(holds((if what == y then "" else s"the only ${said(what)} that changes is the ${said(y)}, and ") +
-        s"the ${said(y)} is zero at the beginning, or at the end")), None)
+        s"the ${said(y)} is zero at the beginning")), None)
     // the wider name is the narrower where nothing else of it is there
     val kinds = for (x, d) <- all; (y, e) <- all if x != y && d == e && !d.isNone && !change_(x) && !change_(y) &&
         kind(y, x) && !kind(x, y) && !met(r)(Set(x, y)) yield
