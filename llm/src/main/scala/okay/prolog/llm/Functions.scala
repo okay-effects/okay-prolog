@@ -185,7 +185,7 @@ object Functions:
         (if known.isEmpty then "" else s". Known: ${known.mkString(", ")}")).stripPrefix(". ") +
         ". Leave out what is to be found.",
         Vector.tabulate(k.arity)(i => (if k.arity == 1 then "who" else s"arg${i + 1}") -> "a name"), all) }
-    val quantities = rules.joined.quantities.map(_._1).distinct
+    val quantities = Exam.names(rules)
     // several laws are asked through `find` alone: offered one by one, a model plans, and computes, by itself
     val some = laws(rules)
     if some.size < 2 then solvers ++ asked

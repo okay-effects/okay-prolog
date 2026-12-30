@@ -103,7 +103,8 @@ object Exam:
     def goal: Term = Term.of("find", Term.atom(target), Term.list(known.toVector.sortBy(_._1).map((n, q) =>
       Term.of("=", Term.atom(n), Term.Num(q)))), Term.Var("Value", 0))
   /** the quantities a question may give or ask for: a constant is told by nobody */
-  def names(r: Rules): Vector[String] = r.joined.quantities.map(_._1).distinct.filterNot(r.constants.contains)
+  def names(r: Rules): Vector[String] = r.joined.quantities.map(_._1).distinct
+    .filterNot(r.constants.contains).filterNot(Joined.added(r))
 
   /** `fits`: the value as a quantity of that name is measured; ten metres a second are no distance */
   def read[R[_]](names: Vector[String], question: String, fits: (String, Quantity) => Option[Quantity] =
@@ -143,7 +144,8 @@ object Exam:
     def plain(s: String) = "([0-9]+(?:\\.[0-9]+)?)\\s*(?:\\*\\s*10\\s*\\^\\s*\\(?([+-]?[0-9]+)\\)?|[eE]([+-]?[0-9]+))".r
       .replaceAllIn(s, m => BigDecimal(s"${m.group(1)}e${Option(m.group(2)).getOrElse(m.group(3))}").bigDecimal
         .toPlainString)
-    val said_ = plain(latin)
+    // a power of ten alone: `10^13 m`
+    val said_ = plain("^\\s*10\\s*\\^".r.replaceFirstIn(latin, "1*10^"))
     // a speed is told in parts of light's: `0.6c`
     def ofLight = "\\s*([0-9]+(?:\\.[0-9]+)?)\\s*\\*?\\s*(?:c|speed_of_light)\\s*".r.unapplySeq(said_)
       .flatMap(_.headOption).flatMap(okay.calc.Rational.parse)

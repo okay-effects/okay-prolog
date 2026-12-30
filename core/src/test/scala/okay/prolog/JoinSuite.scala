@@ -396,6 +396,54 @@ class JoinSuite extends munit.FunSuite:
     assert(!pair("work", "total_energy") && !pair("change_in_kinetic_energy", "total_energy"), whole.same.toString)
   }
 
+  test("a law holds at the beginning too: a change is computed; where a place is counted from is a choice") {
+    val r = Joined.ready(Constants.si ++ rules("""
+      :- solver(lorentz(factor:"1", velocity:"m/s", speed_of_light:"m/s"),
+        formula("factor = 1 / sqrt(1 - velocity^2 / speed_of_light^2)")) @ proved("f", "R").
+      :- solver(kinetic(kinetic_energy:"J", factor:"1", mass:"kg", speed_of_light:"m/s"),
+        formula("kinetic_energy = factor * mass * speed_of_light^2 - mass * speed_of_light^2")) @ proved("k", "R").
+      :- solver(old(kinetic_energy_translational:"J", mass:"kg", velocity:"m/s"),
+        formula("kinetic_energy_translational = mass * velocity^2 / 2")) when velocity < 1/10 * speed_of_light
+        @ proved("k", "O").
+      :- solver(done(work:"J", change_in_kinetic_energy:"J"),
+        formula("work = change_in_kinetic_energy")) @ proved("w", "O").
+      :- solver(way(position:"m", initial_position:"m", initial_velocity:"m/s", time:"s", acceleration:"m/s^2"),
+        formula("position = initial_position + initial_velocity * time + acceleration * time^2 / 2"))
+        @ proved("x", "M").
+      :- solver(quick(velocity:"m/s", initial_velocity:"m/s", acceleration:"m/s^2", position:"m",
+        initial_position:"m"),
+        formula("velocity^2 = initial_velocity^2 + 2 * acceleration * (position - initial_position)"))
+        @ proved("v", "M").
+      :- solver(push(work:"J", force:"N", displacement:"m"), formula("work = force * displacement")) @ proved("p", "O").
+      :- same(work, kinetic_energy) when holds("the number is that")."""))
+    assertEquals(Joined.ready(r).text, r.text)
+    assertEquals(Rules.parse(r.text), Right(r))
+    val all = (r.same.flatMap(_.when) ++ r.defaults.flatMap(_.when)).collect {
+      case Term.Struct("holds", Vector(Term.Text(c))) => c }.toSet
+    // from 0.6 to 0.8 of light: 5/3 - 5/4 of the rest energy, though every name is granted; and never the whole of it
+    val work = ask(r, "find(work, [mass = 1[kg], initial_velocity = 179875474.8[m/s], velocity = 239833966.4[m/s]], V)",
+      yes = all)
+    assertEquals(work.ways.map(w => w.values("V")).collect { case Term.Num(q) => (q.value.toBigDecimal / BigDecimal(
+      "89875517873681764")).setScale(6, BigDecimal.RoundingMode.HALF_UP).toString }.toSet, Set("0.416667"))
+    // slowly, by the old law, and by the old law at the beginning; from rest nobody is asked what there was at first
+    def whole(a: Answers) = a.ways.map(_.values("V")).collect {
+      case Term.Num(q) => q.value.toBigDecimal.toDouble.round }
+    assertEquals(whole(ask(r, "find(work, [mass = 2[kg], initial_velocity = 3[m/s], velocity = 5[m/s]], V)",
+      yes = all)), Vector(16L))
+    val rest = ask(r, "find(work, [mass = 2[kg], initial_velocity = 0[m/s], velocity = 5[m/s]], V)")
+    assertEquals(whole(rest), Vector(25L))
+    // how far: from where it begins
+    assertEquals(values(ask(r, "find(displacement, [initial_velocity = 0[m/s], acceleration = 2[m/s^2], " +
+      "time = 5[s]], V)", yes = all)), Set("25[m]"))
+    assertEquals(values(ask(r, "find(displacement, [initial_velocity = 10[m/s], velocity = 30[m/s], " +
+      "acceleration = 2[m/s^2]], V)", yes = all)), Set("200[m]"))
+    // a usual value under another name is no answer
+    val named = r.copy(same = r.same :+ Same("height", "initial_position", Some(Joined.holds("b")), None))
+    assertEquals(values(ask(named, "find(height, [time = 5[s]], V)", yes = all + "b")), Set.empty)
+    // no question speaks of what was added
+    assert(Joined.added(r)("initial_kinetic_energy") && !Joined.added(r)("initial_velocity"), Joined.added(r).toString)
+  }
+
   test("a comparison nobody can compute is asked in words") {
     val r = Constants.si ++ rules(""":- effect(holds/1, said).
       :- solver(force(force:"N", mass:"kg", acceleration:"m/s^2"), formula("force = mass * acceleration"))

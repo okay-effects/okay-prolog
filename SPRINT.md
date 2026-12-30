@@ -26,6 +26,8 @@
       no way of their own in the engine.
 - [x] P10b `find` joins any predicate that answers with facts (`facts([…])`), not formulas alone.
 - [x] P10c A law has several conditions: F = ma of constant mass and of low speeds; the reader keeps both.
+- [x] P10d A law of one moment holds at the beginning too (`at_first_…`): a change is computed, not taken on trust;
+  where a place is counted from is a choice (`initial_position` is 0 unless told).
 - [ ] P11 Quanta, as far as formulas go: photon energy, de Broglie, photoeffect, hydrogen levels.
 - [ ] P8f A change where the quantity is zero at the end: `change = -1 * quantity`. A value that cannot be negative.
 - [ ] P9b Several books at once, `<model>+physics+chemistry`: their programs joined, their rows added.
