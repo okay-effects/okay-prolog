@@ -192,6 +192,16 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(ask(r, goal, no = Set(lifted)).verdict, Verdict.Unknown)
   }
 
+  test("a law's own condition is asked with the law, once made ready however often") {
+    val r = Joined.ready(rules(""":- solver(fall(gain:"J", loss:"J"), formula("gain = -1 * loss"))
+      when holds("no motor") @ stated("the gain is the negative loss")."""))
+    val asked = scala.collection.mutable.Buffer.empty[String]
+    ask(r, "find(gain, [loss = 1[J]], V)", asked = asked += _)
+    assertEquals(asked.toVector, Vector("the law gain = -1 * loss (the gain is the negative loss) applies to what " +
+      "happens, which it does only if: no motor"))
+    assertEquals(Joined.ready(r), r)
+  }
+
   test("made ready: laws no example proves, angles and changes get their conditions, in the program's own text") {
     val r = Joined.ready(b ++ rules("""
       :- solver(work(work:"J", force:"N", way:"m", angle:"1"),

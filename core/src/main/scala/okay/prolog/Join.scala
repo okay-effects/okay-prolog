@@ -104,6 +104,9 @@ object Joined:
   /** a condition put into words, for whoever can answer it: a model, a person, a memory */
   def holds(what: String): Term = Term.of("holds", Term.Text(what))
 
+  val ofLaw = "the law "
+  val onlyIf = ", which it does only if: "
+
   /** A PROGRAM MADE READY TO BE JOINED, in the language itself: a law no example proves is used only
    * where it is said to hold; an angle nobody gives is 0 where the directions are one; a change is the quantity where
    * it begins from nothing. What two books call one thing is said besides, by `same` */
@@ -111,9 +114,12 @@ object Joined:
     def words(d: Declared) = d.sign match
       case Term.Struct(_, _ :+ Term.Struct(_, Vector(Term.Text(f)))) => f
       case t => t.toString
-    val laws = r.solvers.map((k, d) => k -> (d.from match
-      case Some(s) if s.kind != "proved" && d.when.isEmpty =>
-        d.copy(when = Some(holds(s"the law ${words(d)} (${s.quote}) applies to what happens")))
+    def applies(d: Declared, s: Source) = s"$ofLaw${words(d)} (${s.quote}) applies to what happens"
+    // a condition is asked with the law it is of: "the force is conservative" alone is granted to a winch too
+    val laws = r.solvers.map((k, d) => k -> ((d.from, d.when) match
+      case (Some(s), None) if s.kind != "proved" => d.copy(when = Some(holds(applies(d, s))))
+      case (Some(s), Some(Term.Struct("holds", Vector(Term.Text(c))))) if !c.startsWith(ofLaw) =>
+        d.copy(when = Some(holds(s"${applies(d, s)}$onlyIf$c")))
       case _ => d))
     val angles = Joined(r).laws.flatMap(l => l.solver match
       case f: Formula => f.places.collect { case (n, d) if d.isNone &&

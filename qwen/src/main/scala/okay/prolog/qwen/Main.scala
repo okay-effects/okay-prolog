@@ -45,6 +45,8 @@ object Main:
     case Vector("join", a, b, out) =>
       val one = run(Llm.on(model)(Exam.join[Llm](rules(a) ++ rules(b), println)))
       Files.writeString(Path.of(out), one.text)
+    // what `join` does without a model: the conditions of the laws, the kinds, the changes
+    case Vector("ready", in, out) => Files.writeString(Path.of(out), Joined.ready(rules(in)).text)
     case Vector("exam", a, b, joined, questions) => exam(rules(a), rules(b), rules(joined), questions)
     case Vector("practice", program, count, seed, out) =>
       val made = run(Llm.on(model)(Practice.pairs[Llm](rules(program), count.toInt, seed.toInt, println)))

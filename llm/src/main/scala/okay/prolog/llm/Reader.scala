@@ -152,8 +152,12 @@ object Reader:
   /** `holds(Condition)` ASKED OF WHAT A QUESTION TELLS: yes, no, or, when the reply cannot be read, not known */
   def holds[Rest[_]](question: String)(using In[Llm, Rest]): Worlds.Handles[Rest] =
     case (goal @ Term.Struct("holds", Vector(Term.Text(what))), _) =>
-      val text = s"A question: $question\n\nMay it be taken in this question that: $what?\n" +
-        "Do not solve the question. Say `no` only if what the question tells is against it.\n" +
+      val text = s"A question: $question\n\n" + (if what.startsWith(Joined.ofLaw) then
+          s"May it be taken in this question that: $what?\nThink of everything that acts there, a machine or a person " +
+          "too. What the question leaves unsaid may be taken in the law's favour; what it says may not be put " +
+          "aside. Do not solve the question.\n"
+        else s"May it be taken in this question that: $what?\n" +
+          "Do not solve the question. Say `no` only if what the question tells is against it.\n") +
         "Reply as {\"why\":\"…\",\"answer\":\"yes\"}, the reason in a few words."
       val schema = "{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\"},\"answer\":{\"enum\":" +
         "[\"yes\",\"no\"]}},\"required\":[\"why\",\"answer\"],\"additionalProperties\":false}"

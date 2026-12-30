@@ -120,7 +120,12 @@ object Told:
     else if question.exists(c => c >= 'а' && c <= 'я') then russian else english
 
   private val holds = "holds\\(\"(.*)\"\\)".r
-  private def condition(what: String) = what match { case holds(c) => c; case other => other }
+  /** of a law with a condition of its own, that condition: the law stands below by the book's words */
+  private def condition(what: String) =
+    val said = what match { case holds(c) => c; case other => other }
+    said.indexOf(Joined.onlyIf) match
+      case at if at >= 0 && said.startsWith(Joined.ofLaw) => said.drop(at + Joined.onlyIf.length)
+      case _ => said
   private val unit = "([0-9])\\[([^\\]]*)\\]".r
   /** `4[m/s]` of the language, as people write it */
   private def plain(step: String) =
