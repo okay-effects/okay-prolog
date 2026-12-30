@@ -49,6 +49,15 @@ object Compare:
     when.toVector.flatMap(parts).partition {
       case Term.Struct(op, Vector(_, _)) => Solve.comparisons(op)
       case _ => false }
+  /** the quantities a comparison measures against */
+  def border(t: Term): Set[String] =
+    def names(t: Term): Set[String] = t match
+      case Term.Struct(n, Vector()) => Set(n)
+      case Term.Struct(_, args) => args.flatMap(names).toSet
+      case _ => Set.empty
+    t match
+      case Term.Struct(_, Vector(_, b)) => names(b)
+      case _ => Set.empty
   def all(parts: Vector[Term]): Option[Term] = parts.reduceRightOption((a, b) => Term.of(",", a, b))
   /** a comparison nobody can compute is asked in words */
   def asked(t: Term): Term = Joined.holds(t.toString.replace("1 / 10 * ", "1/10 of ").replace('_', ' '))

@@ -368,6 +368,34 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(ask(clock, "find(change_in_time, [time = 10[s]], V)", yes = yes).verdict, Verdict.Unknown)
   }
 
+  test("a border misread in one reading is not given to a law that counts with it; a whole is not its part on trust") {
+    // the Lorentz factor once with "if u is much less than c", which was said of another formula, and once without
+    val gamma = """lorentz(factor:"1", velocity:"m/s", speed_of_light:"m/s"),
+      formula("factor = 1 / sqrt(1 - velocity^2 / speed_of_light^2)")"""
+    val r = Joined.ready(Constants.si ++ rules(s"""
+      :- solver($gamma) when velocity < 1/10 * speed_of_light @ proved("f", "R").
+      :- solver(${gamma.replace("lorentz(", "lorentz_2(")}) @ proved("f", "R").
+      :- solver(half(kinetic_energy:"J", mass:"kg", velocity:"m/s"),
+        formula("kinetic_energy = mass * velocity^2 / 2")) when velocity < 1/10 * speed_of_light @ proved("k", "R").
+      :- solver(half_2(kinetic_energy:"J", mass:"kg", velocity:"m/s"),
+        formula("kinetic_energy = mass * velocity^2 / 2")) @ proved("k", "R")."""))
+    assertEquals(values(ask(r, "find(factor, [velocity = 179875474.8[m/s]], V)")), Set("1.25"))
+    // what does not count with the speed of light takes the border from the other reading as before
+    assertEquals(values(ask(r, "find(kinetic_energy, [mass = 1[kg], velocity = 179875474.8[m/s]], V)")), Set.empty)
+
+    val whole = Joined.ready(rules("""
+      :- solver(total(total_energy:"J", rest_energy:"J", kinetic_energy:"J"),
+        formula("total_energy = rest_energy + kinetic_energy")) @ proved("E", "R").
+      :- solver(done(work:"J", change_in_kinetic_energy:"J"),
+        formula("work = change_in_kinetic_energy")) @ proved("w", "R").
+      :- same(work, kinetic_energy) when holds("a").
+      :- same(work, total_energy) when holds("b").
+      :- same(change_in_kinetic_energy, total_energy) when holds("c")."""))
+    def pair(a: String, b: String) = whole.same.exists(s => Set(s.a, s.b) == Set(a, b))
+    assert(pair("work", "kinetic_energy") && pair("change_in_kinetic_energy", "kinetic_energy"), whole.same.toString)
+    assert(!pair("work", "total_energy") && !pair("change_in_kinetic_energy", "total_energy"), whole.same.toString)
+  }
+
   test("a comparison nobody can compute is asked in words") {
     val r = Constants.si ++ rules(""":- effect(holds/1, said).
       :- solver(force(force:"N", mass:"kg", acceleration:"m/s^2"), formula("force = mass * acceleration"))

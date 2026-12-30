@@ -150,6 +150,8 @@ object Compile:
       val lost = Vector("half" -> "2", "twice" -> "2", "double" -> "2", "third" -> "3", "quarter" -> "4").find((w, n) =>
         s"\\b$w\\b".r.findFirstIn(said).nonEmpty && !s"(^|[^0-9^])$n".r.findFirstIn(law).nonEmpty)
       lost.map((w, _) => s"the words quoted say '$w', and the formula does not").orElse(
+        Option.when(quote.trim.endsWith("...") && Compare.split(d.when)._1.isEmpty)(
+          "the sum goes on where the words quoted end: say where what is left out is small")).orElse(
         Option.when(!equal && named < 2)(
           "the words quoted name one quantity or none: quote those that say the law")).orElse(
         Option.when(!equal)(unsaid(f, said)).flatten)

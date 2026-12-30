@@ -103,7 +103,7 @@ class CompileSuite extends munit.FunSuite:
 
   test("an amount the book names is a law; two conditions of one law are both looked at") {
     val p = Passage("r", "The amount m c^(2) is known as the rest energy of the particle.\nIf the mass is constant, " +
-      "F = m a.\nThis breaks down near the speed of light.")
+      "F = m a.\nThis breaks down near the speed of light.\nK = m c^(2) + m u^(2) + ...")
     def read(s: String) = run(handle(Compile.book[Read](Vector(p), Constants.si, mends = 0),
       Handler.tail[Read, Pure, Book, Book](pure)([X] => (op: Read[X]) =>
         op match { case Read.Propose(_, _, _) => Vector(s) })))
@@ -124,6 +124,10 @@ class CompileSuite extends munit.FunSuite:
     assertEquals((compares.size, asked.size), (1, 1))
     assert(asked.head.toString.contains("only if: the mass does not change"), asked.head.toString)
     assertEquals(Joined.ready(r), r)
+    // a sum that goes on is no law, if nothing says where the rest is small
+    val series = read(""":- solver(energy(energy:"J", mass:"kg", speed_of_light:"m/s", speed:"m/s"),
+      formula("energy = mass * speed_of_light^2 + mass * speed^2")) @ stated("K = m c^(2) + m u^(2) + ...").""")
+    assert(series.refused.exists(_.why.contains("goes on")), series.toString)
     // it breaks down near the border: `below` it is far below
     val near = read(law(Compare.said("below", "velocity", "speed_of_light", "breaks down near the speed of light")))
     assert(near.rules.solvers.values.head.when.get.toString.contains("< 1 / 10 * speed_of_light"), near.toString)

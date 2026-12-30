@@ -207,7 +207,8 @@ object Joined:
       defaults = r.defaults ++ angles.map(n => Default(n, Quantity.parse("0").get,
         Some(holds(s"$n is 0, the two directions are one")), None)),
       same = (r.same.filterNot(s =>
-        s.when.nonEmpty && (apart(r, s.a, s.b) || wholes(r)(Set(s.a, s.b)))) ++ sizes(r) ++ changes(r)).distinct))
+        s.when.nonEmpty && (apart(r, s.a, s.b) || wholes(r)(Set(s.a, s.b)) || partly(r)(s))) ++
+        sizes(r) ++ changes(r)).distinct))
 
   /** A SPEED IS THE SIZE OF A VELOCITY, and the language has numbers along one line and no vectors: the two names are
    * one quantity, if no law tells them apart */
@@ -245,7 +246,10 @@ object Joined:
             case _ => false } }
     r.copy(solvers = r.solvers.map((k, d) => k -> (d.solver match
       case f: Formula if Compare.split(d.when)._1.isEmpty =>
-        limited.flatMap((g, cs) => one(f, g).map(calls => cs.map(renamed(_, calls)))).headOption
+        // a law that itself counts with the speed of light does not end far below it, whatever another reading says
+        def counts(c: Term) = f.places.exists((n, _) => Compare.border(c)(n))
+        limited.flatMap((g, cs) => one(f, g).map(calls => cs.map(renamed(_, calls)).filterNot(counts))
+          .filter(_.nonEmpty)).headOption
           .fold(d)(cs => d.copy(when = Compare.all(cs ++ Compare.split(d.when)._2)))
       case _ => d)))
   private def renamed(t: Term, calls: Map[String, String]): Term = t match
@@ -275,6 +279,16 @@ object Joined:
     (for (w, ps) <- sums if !change_(w); p <- ps if !change_(p)
       z <- names if z == w || (kind(z, w) && kind(w, z)); y <- names if y == p || kind(y, p)
       if y != z && !kind(z, p) yield Set(z, y)).toSet
+  /** a whole taken, on trust, for what is taken for its part: the work is the kinetic energy if nothing moved at first,
+   * and is then no total energy, for the rest energy was there before. The change of the whole is another matter */
+  private def partly(r: Rules): Same => Boolean =
+    val pairs = wholes(r)
+    val trusted = r.same.filter(_.when.nonEmpty)
+    def parts(z: String) = pairs.collect { case p if p(z) => (p - z).head }.filter(p => !kind(z, p))
+    def meant(y: String, p: String) = starts(y, p) || trusted.exists(s => Set(s.a, s.b) == Set(y, p))
+    s => s.when.nonEmpty && Vector((s.a, s.b), (s.b, s.a)).exists((z, y) =>
+      !change_(z) && changed(y).fold(!kind(y, z))(c => !(kind(c, z) && kind(z, c))) &&
+        parts(z).exists(meant(y, _)))
   private def met(r: Rules): Set[Set[String]] =
     Joined(r).laws.flatMap(l => l.places.combinations(2).map(_.map(_._1).toSet)).toSet
   /** the names that are one quantity with `x`, with no condition */
