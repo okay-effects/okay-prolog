@@ -221,6 +221,13 @@ class CompileSuite extends munit.FunSuite:
     assertEquals(read(Vector.empty)._1.refused.map(_.why).distinct, Vector("nothing was read from this equality"))
   }
 
+  test("a worked calculation is not asked about as a law nobody read") {
+    val p = Passage("atom", "E = -R h c / n^(2)\nE = -(7.27 × 10^(-27) J s) (3 × 10^8 m/s) / 9\nE = -2.42 × 10^(-19) J")
+    val b = run(handle(Compile.book[Read](Vector(p)), Handler.tail[Read, Pure, Book, Book](pure)([X] => (op: Read[X]) =>
+      op match { case Read.Propose(_, _, _) => Vector.empty[String] })))
+    assertEquals(b.refused.map(_.sentence), Vector("law @ stated(\"E = -R h c / n^(2)\")."))
+  }
+
   test("an example that does not follow is told") {
     val b = compiled(good.updated(0, good(0).replace("way / time", "2 * way / time")))
     assertEquals(b.examples.filterNot(_.holds).map(_.why), Vector("it does not follow"))

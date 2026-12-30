@@ -65,6 +65,9 @@ object Compile:
       refused.map(r => flat(Parse.term(r.sentence).toOption.collect {
         case Term.Struct("@", Vector(_, Term.Struct(_, Vector(Term.Text(q))))) => q }.getOrElse(r.sentence)))
     p.text.split("\n").map(_.trim).toVector.filter(l => l.length >= 5 && l.length <= 300 && l.contains('=')).distinct
+      // a line of a worked calculation is numbers put into a law, and no law; the value of a constant is told so
+      .filterNot(l => !l.toLowerCase.contains("constant") &&
+        "[0-9]\\s*[×x*⋅·]\\s*10\\s*\\^".r.findFirstIn(l.drop(l.indexOf('='))).nonEmpty)
       .filterNot(l => read.exists(q => q.contains(flat(l)) || (q.length >= 5 && flat(l).contains(q))))
       .map(l => Refused(s"law @ stated(${Term.text(l)}).", "nothing was read from this equality"))
 
