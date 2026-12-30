@@ -16,6 +16,11 @@ object Compare:
     "far_above" -> Relation(">", "10 * ", Vector("much", "far", "high", "large", "≫", ">>")))
   val names: Vector[String] = Vector("far_below", "below", "above", "far_above")
 
+  /** whether a sentence may say where a law ends */
+  def mayEnd(line: String): Boolean =
+    val said = line.toLowerCase.split("[^a-z≪]+").toSet
+    Vector("much", "low", "small", "slow", "near", "close", "negligible", "≪", "approximation").exists(said)
+
   /** as it is proposed: the relation, its two quantities, the book's words */
   def said(relation: String, what: String, than: String, words: String): Term =
     Term.Struct(relation, Vector(Term.atom(what), Term.atom(than), Term.Text(words)))
@@ -34,11 +39,11 @@ object Compare:
         else Parse.term(s"$a $op $times$b").map(_ -> words))
     case _ => None
 
+  def parts(t: Term): Vector[Term] = t match
+    case Term.Struct(",", Vector(a, b)) => parts(a) ++ parts(b)
+    case _ => Vector(t)
   /** the parts of a condition that compare, and the others */
   def split(when: Option[Term]): (Vector[Term], Vector[Term]) =
-    def parts(t: Term): Vector[Term] = t match
-      case Term.Struct(",", Vector(a, b)) => parts(a) ++ parts(b)
-      case _ => Vector(t)
     when.toVector.flatMap(parts).partition {
       case Term.Struct(op, Vector(_, _)) => Solve.comparisons(op)
       case _ => false }

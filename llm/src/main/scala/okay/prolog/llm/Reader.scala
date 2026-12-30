@@ -37,6 +37,9 @@ object Reader:
       |  full words, not by a letter: what the passage says the letter stands for. The formula is written with these
       |  words, by + - * / ^, with one equality. An example of it is a goal whose
       |  name is the formula's left side and whose arguments are its values, in their order.
+      |- "The amount m v is known as the momentum" is an equality too: momentum = mass * velocity. The name goes with
+      |  every word the passage gives it: total energy and rest energy are two.
+      |- A velocity and its size, the speed, are one quantity here: call both velocity.
       |- Only numbers: no vectors, integrals or derivatives. Of a formula with them, take the plain case the passage
       |  gives: a rate is one quantity divided by the time.
       |- A number with a unit is 36[km]. Never compute: the numbers are the passage's.
@@ -89,13 +92,18 @@ object Reader:
     (f, vs.distinct)
 
   /** the language's own form is written by code: a model that knows the formula loses it in the brackets */
-  private def sentence(j: Json, asked: Option[Term] = None): String =
+  private def sentence(j: Json, asked: Option[Term] = None, ends: Option[Term] = None): String =
     val said = j("sentence").string.trim.stripSuffix(".")
     val kind = j("kind").string
     val text = if kind != "formula" then said else
-      val listed = j("values").list.toVector.map(v => v("name").string.trim -> v("unit").string.trim)
+      val named = j("values").list.toVector.map(v => v("name").string.trim -> v("unit").string.trim)
+      // the size of a velocity beside it in one law is no other quantity
+      def sized(n: String) = if named.exists((m, _) => m != n && m == Joined.size(n)) then Joined.size(n) else n
+      val listed = named.map((n, u) => sized(n) -> u).distinct
       def name(n: String) = n.trim.toLowerCase.replaceAll("[^a-z0-9]+", "_")
-      val plain = listed.map(_._1).sortBy(-_.length).foldLeft(said)((f, n) => f.replace(n, name(n)))
+      val whole = named.map(_._1).filter(n => sized(n) != n).foldLeft(said)((f, n) =>
+        s"\\b$n\\b".r.replaceAllIn(f, sized(n)))
+      val plain = listed.map(_._1).sortBy(-_.length).foldLeft(whole)((f, n) => f.replace(n, name(n)))
         .replace("⋅", "*").replace("·", "*").replace("×", "*").replace("one_half", "1/2")
         .replaceAll("=\\s*-\\s*", "= -1 * ")
         .replaceAll("\\s*\\^\\s*", "^")
@@ -113,8 +121,10 @@ object Reader:
     val only = scala.util.Try(j("only_if")).toOption.collect { case o: Json.Obj => o }
       .map(o => compared(o, o("words").string.trim).getOrElse(
         Compile.condition(o("condition").string.trim.stripSuffix("."), o("words").string.trim)))
-      .orElse(asked).fold("")(c => s" when $c")
-    s"$text$only @ ${if kind == "example" then kind else "stated"}(${Term.text(j("quote").string)})."
+      .orElse(asked)
+    val conditions = (only.toVector ++ ends).distinct
+    val when = Compare.all(conditions).fold("")(c => if conditions.size > 1 then s" when ($c)" else s" when $c")
+    s"$text$when @ ${if kind == "example" then kind else "stated"}(${Term.text(j("quote").string)})."
 
   /** the comparison of a reply, where it makes one */
   private def compared(j: Json, words: String): Option[Term] =
@@ -163,6 +173,31 @@ object Reader:
           Compile.condition(r("condition").string.stripSuffix("."), l)))
       }.toOption.flatten)
 
+  /** WHERE A LAW ENDS: a passage may say it far from the law, "F = ma breaks down near the speed of light". Asked only
+   * of the sentences that may say so, apart from the case: a law has both */
+  private def ends[R[_]](p: Passage, j: Json, known: Vector[Key])(using In[Llm, R]): Option[Term] ! R =
+    val than = known.filter(_.arity == 0).map(_.name)
+    val lines = p.text.replaceAll("([.!?])\\s+", "$1\n").split("\n").map(_.trim).filter(l => l.length >= 12 &&
+      Compare.mayEnd(l)).toVector
+    if j("kind").string != "formula" || lines.isEmpty || than.isEmpty then pure(None) else
+      val text = s"The law `${j("sentence").string}` was read from \"${j("quote").string}\". Sentences of the same " +
+        s"passage:\n${lines.zipWithIndex.map((l, i) => s"${i + 1}. $l").mkString("\n")}\n\nDoes one of them say that " +
+        "this very law, not another one, holds only while a quantity is far below, below, above or far above another " +
+        "(as when it breaks down near it, or is an approximation for small ones)? " +
+        "A law that holds everywhere has none. " +
+        "`line`: the number of that sentence, or 0. " +
+        s"`quantity`: in words, as velocity or mass; `than`: one of ${than.mkString(", ")}.\n" +
+        "Reply as {\"line\":0,\"quantity\":\"\",\"relation\":\"none\",\"than\":\"\"}."
+      val schema = "{\"type\":\"object\",\"properties\":{\"line\":{\"enum\":[" +
+        s"${(0 to lines.size).mkString(",")}]},\"quantity\":{\"type\":\"string\"},\"relation\":{\"enum\":[" +
+        s"${("none" +: Compare.names).map(n => s"\"$n\"").mkString(",")}]},\"than\":{\"enum\":[" +
+        s"${("" +: than).map(n => s"\"$n\"").mkString(",")}]}},\"required\":[\"line\",\"quantity\",\"relation\"," +
+        "\"than\"],\"additionalProperties\":false}"
+      Llm.complete[R](held(say(text, 200), "ends", schema)).map(f => scala.util.Try {
+        val r = Json.fromText(f.reply.content)
+        lines.lift(r("line").render.toInt - 1).flatMap(compared(Json.obj("compares" -> r), _))
+      }.toOption.flatten)
+
   def say(text: String, maxTokens: Int): Ask = Ask(Vector(Json.obj("role" -> Json.Str("user"),
     "content" -> Json.Str(text))), maxTokens = maxTokens, sampling = Sampling(temperature = Some(0.0)))
 
@@ -171,7 +206,8 @@ object Reader:
       case Read.Propose(passage, known, refused) =>
         Llm.complete[Rest](held(say(task(passage, known, refused), 4000), "sentences", form)).flatMap(f =>
           items(f.reply.content).foldLeft(pure[Vector[String], Rest](Vector.empty))((acc, j) => acc.flatMap(all =>
-            case_[Rest](passage, j).map(c => all :+ sentence(j, c)))).flatMap(k))))
+            case_[Rest](passage, j).flatMap(c => ends[Rest](passage, j, known).map(e => all :+ sentence(j, c, e))))))
+            .flatMap(k)))
 
   /** `holds(Condition)` ASKED OF WHAT A QUESTION TELLS: yes, no, or, when the reply cannot be read, not known */
   def holds[Rest[_]](question: String)(using In[Llm, Rest]): Worlds.Handles[Rest] =

@@ -27,6 +27,45 @@ class FunctionsSuite extends munit.FunSuite:
       assert(read(none).contains("when holds(\"the speed is low [if u is small]\")"), read(none))
   }
 
+  test("a law's end is asked of the sentences that may say it; one size is one quantity") {
+    val p = Passage("n", "If the mass is constant, F = m a.\nIt breaks down near the speed of light.")
+    val asked = scala.collection.mutable.Buffer.empty[String]
+    val b = run(Llm.fake[Llm, Pure, Book] { text =>
+      asked += text
+      if text.contains("The law `force") && text.contains("Sentences of the same") then
+        "{\"line\":1,\"quantity\":\"velocity\",\"relation\":\"far_below\",\"than\":\"speed_of_light\"}"
+      else "[{\"quote\":\"F = m a\",\"kind\":\"formula\",\"sentence\":\"force = mass * acceleration\",\"values\":[" +
+        "{\"name\":\"force\",\"unit\":\"N\"},{\"name\":\"mass\",\"unit\":\"kg\"},{\"name\":\"acceleration\"," +
+        "\"unit\":\"m/s^2\"}],\"only_if\":{\"condition\":\"the mass does not change\",\"words\":" +
+        "\"If the mass is constant\"}}]" }(Reader.by[Llm + Read, Llm, Book](Compile.book[Llm + Read](Vector(p),
+          Constants.si, mends = 0))))
+    assertEquals(b.rules.solvers.values.map(d => Compare.split(d.when)).map((c, o) => (c.size, o.size)).toVector,
+      Vector((1, 1)), b.refused.toString)
+    assertEquals(asked.size, 2)
+    // `speed` beside `velocity` in one law is it
+    val two = Reader.sentences("[{\"quote\":\"p\",\"kind\":\"formula\",\"sentence\":\"momentum = mass * velocity / " +
+      "sqrt(1 - speed^2 / speed_of_light^2)\",\"values\":[" + Vector("momentum" -> "kg*m/s", "mass" -> "kg",
+        "velocity" -> "m/s", "speed" -> "m/s", "speed_of_light" -> "m/s").map((n, u) =>
+        s"{\"name\":\"$n\",\"unit\":\"$u\"}").mkString(",") + "]}]").head
+    assert(two.contains("velocity^2 / speed_of_light^2") && !two.contains("speed:"), two)
+    // the names of two books meet by it, with no model asked
+    val r = rules(":- solver(k(energy:\"J\", mass:\"kg\", speed:\"m/s\"), formula(\"energy = mass * speed^2 / 2\"))." +
+      ":- solver(p(momentum:\"kg*m/s\", mass:\"kg\", velocity:\"m/s\"), formula(\"momentum = mass * velocity\")).")
+    assertEquals(Joined.sizes(r).map(s => (s.a, s.b)), Vector(("velocity", "speed")))
+  }
+
+  test("a mass that is the very rest mass is not taken for the relativistic one") {
+    val r = rules(":- solver(g(relativistic_mass:\"kg\", rest_mass:\"kg\", gain:\"1\"), " +
+      "formula(\"relativistic_mass = rest_mass * gain\")). :- solver(f(force:\"N\", mass:\"kg\", " +
+      "acceleration:\"m/s^2\"), formula(\"force = mass * acceleration\")).")
+    val joined = run(Llm.fake[Llm, Pure, Rules] { text =>
+      if text.contains("The quantity `mass`") then
+        "{\"why\":\"\",\"same\":[],\"if\":[\"rest_mass\",\"relativistic_mass\"]}"
+      else if text.contains("The quantity `rest_mass`") then "{\"why\":\"\",\"same\":[\"mass\"],\"if\":[]}"
+      else "{\"why\":\"\",\"same\":[],\"if\":[]}" }(Exam.join[Llm](r, _ => ())))
+    assertEquals(joined.same.map(s => Set(s.a, s.b)).toSet, Set(Set("mass", "rest_mass")))
+  }
+
   private val whales = """
     :- solver(speed(v:"m/s", way:"m", time:"s"), formula("v = way / time")) @ proved("speed is way by time").
     :- meaning(whale, "0110").

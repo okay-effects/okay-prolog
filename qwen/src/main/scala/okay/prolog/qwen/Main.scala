@@ -117,7 +117,8 @@ object Main:
     val marks = lines(questions).flatMap { q =>
       val r = run(Llm.on(model)(Exam.read[Llm](quantities, q(2), Exam.fitting(Joined(a ++ b).quantities))))
       println(s"\n[${q(0)}, ${q(1)}] ${q(2)}")
-      println(s"  asked ${r.target}, known ${r.known.map((n, v) => s"$n = ${Term.show(v)}").mkString(", ")}")
+      println(s"  asked ${r.target}, known ${r.known.map((n, v) => s"$n = ${Term.show(v)}").mkString(", ")}" +
+        (if r.unread.isEmpty then "" else s"; not read: ${r.unread.mkString("; ")}"))
       val none = (Vector.empty[(String, String, String)], Map.empty: Exam.Told)
       runs.foldLeft(none) { case ((done, before), (name, program)) =>
         val (told, answers) = run(Llm.on(model)(Exam.answer(program, r, q(2), before)))

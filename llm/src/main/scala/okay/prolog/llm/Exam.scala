@@ -14,7 +14,8 @@ object Exam:
    * name the model chooses among all it could be. `same` counts if each of
    * the two was chosen for the other, for nothing checks it later; what only one side says has a condition, asked at
    * each use */
-  def join[R[_]](r: Rules, said: String => Unit)(using In[Llm, R]): Rules ! R =
+  def join[R[_]](books: Rules, said: String => Unit)(using In[Llm, R]): Rules ! R =
+    val r = books.copy(same = (books.same ++ Joined.sizes(books)).distinct)
     def words(name: String) = r.solvers.values.filter(_.term.toString.contains(s"$name:"))
       .flatMap(d => d.from.map(s => s"\"${s.quote}\"")).toVector.distinct.take(2).mkString("; ")
     def list(key: String, names: Vector[String]) = s"\"$key\":{\"type\":\"array\",\"items\":{\"enum\":[" +
@@ -42,7 +43,12 @@ object Exam:
             of("if").filterNot(of("same").contains).map((x, _, "if", j("why").string)) } } }
       .map { all =>
         val by = all.map((x, y, k, why) => (x, y) -> (k, why)).toMap
-        by.toVector.sortBy(_._1).collect { case ((x, y), (k, why)) if x < y || !by.contains((y, x)) =>
+        // whichever of two says that they are the very same, what a law tells apart from it is another
+        def sure(x: String, y: String) = Vector((x, y), (y, x)).exists(by.get(_).exists(_._1 == "same"))
+        def rival(x: String, y: String) = !sure(x, y) && by.keys.exists((a, b) =>
+          (a == x || b == x) && sure(a, b) && Joined.told(r, y, if a == x then b else a))
+        by.toVector.filterNot { case ((x, y), _) => rival(x, y) || rival(y, x) }
+          .sortBy(_._1).collect { case ((x, y), (k, why)) if x < y || !by.contains((y, x)) =>
           val k2 = by.get((y, x)).fold("none")(_._1)
           val kind = if k == "same" && k2 == "same" then "same" else "if"
           if kind == "same" then Same(x, y, None, Some(Source("said", s"$x is $y: $why")))

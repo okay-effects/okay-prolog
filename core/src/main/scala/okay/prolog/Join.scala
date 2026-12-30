@@ -179,11 +179,16 @@ object Joined:
       case Term.Struct(_, _ :+ Term.Struct(_, Vector(Term.Text(f)))) => f
       case t => t.toString
     def applies(d: Declared, s: Source) = s"$ofLaw${words(d)} (${s.quote}) applies to what happens"
+    def own(t: Term) = t match
+      case Term.Struct("holds", Vector(Term.Text(c))) if !c.startsWith(ofLaw) => Some(c)
+      case _ => None
     // a condition is asked with the law it is of: "the force is conservative" alone is granted to a winch too
     val laws = r.solvers.map((k, d) => k -> ((d.from, d.when) match
       case (Some(s), None) if s.kind != "proved" => d.copy(when = Some(holds(applies(d, s))))
-      case (Some(s), Some(Term.Struct("holds", Vector(Term.Text(c))))) if !c.startsWith(ofLaw) =>
-        d.copy(when = Some(holds(s"${applies(d, s)}$onlyIf$c")))
+      case (Some(s), w: Some[Term]) if Compare.split(w)._2.exists(own(_).nonEmpty) =>
+        val (compares, others) = Compare.split(w)
+        d.copy(when = Compare.all(compares ++ others.map(t =>
+          own(t).fold(t)(c => holds(s"${applies(d, s)}$onlyIf$c")))))
       // what is compared is computed; whether the law is of this at all is asked
       case (Some(s), w: Some[Term]) if s.kind != "proved" && Compare.split(w)._2.isEmpty =>
         d.copy(when = Compare.all(Compare.split(w)._1 :+ holds(applies(d, s))))
@@ -195,7 +200,15 @@ object Joined:
     narrowed(r.copy(solvers = laws, effects = r.effects.updated(Key("holds", 1), "said"),
       defaults = r.defaults ++ angles.map(n => Default(n, Quantity.parse("0").get,
         Some(holds(s"$n is 0, the two directions are one")), None)),
-      same = (r.same.filterNot(s => s.when.nonEmpty && apart(r, s.a, s.b)) ++ changes(r)).distinct))
+      same = (r.same.filterNot(s => s.when.nonEmpty && apart(r, s.a, s.b)) ++ sizes(r) ++ changes(r)).distinct))
+
+  /** A SPEED IS THE SIZE OF A VELOCITY, and the language has numbers along one line and no vectors: the two names are
+   * one quantity, if no law tells them apart */
+  def sizes(r: Rules): Vector[Same] =
+    val all = Joined(r).quantities.map(_._1)
+    all.flatMap(x => Some(size(x)).filter(y => y != x && all.contains(y) && !apart(r, x, y))
+      .map(y => Same(y, x, None, Some(Source("said", "a speed is the size of a velocity", "language")))))
+  def size(name: String): String = name.split('_').map(p => if p == "speed" then "velocity" else p).mkString("_")
 
   /** ONE BOOK HOLDS A LAW ALWAYS, ANOTHER SAYS WHERE IT ENDS: the same formula has the narrower condition in both. So
    * what a book of low speeds says of energy is not told of high ones, once a book that knows them is there */
@@ -236,6 +249,8 @@ object Joined:
   private def apart(r: Rules, x: String, y: String): Boolean =
     val (xs, ys) = (alike(r.same, x), alike(r.same, y))
     met(r).exists(p => p.exists(xs) && p.exists(ys) && (p & xs) != (p & ys))
+  /** a law tells the two apart */
+  def told(r: Rules, x: String, y: String): Boolean = met(r)(Set(x, y))
   private def met(r: Rules): Set[Set[String]] =
     Joined(r).laws.flatMap(l => l.places.combinations(2).map(_.map(_._1).toSet)).toSet
   /** the names that are one quantity with `x`, with no condition */
@@ -281,8 +296,11 @@ object Joined:
       val what = changed(x).getOrElse(x)
       Same(x, y, Some(holds((if what == y then "" else s"the only ${said(what)} that changes is the ${said(y)}, and ") +
         s"the ${said(y)} is zero at the beginning")), None)
+    def linked(x: String, y: String) = r.same.exists(s => Set(s.a, s.b) == Set(x, y))
     // the wider name is the narrower where nothing else of it is there
     val kinds = for (x, d) <- all; (y, e) <- all if x != y && d == e && !d.isNone && !change_(x) && !change_(y) &&
-        kind(y, x) && !kind(x, y) && !met(r)(Set(x, y)) yield
+        kind(y, x) && !kind(x, y) && !met(r)(Set(x, y)) &&
+        // a mass that is the rest mass is no relativistic one: a law tells those apart
+        (linked(x, y) || !all.exists((z, _) => z != y && linked(x, z) && met(r)(Set(y, z)))) yield
       Same(x, y, Some(holds(s"the only ${said(x)} here is the ${said(y)}")), None)
     from ++ kinds

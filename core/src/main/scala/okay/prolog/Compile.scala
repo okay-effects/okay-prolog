@@ -88,22 +88,21 @@ object Compile:
           Right((inner, k, q))
         case _ => Left("every sentence ends with @ stated(\"the book's words\") or @ example(\"the book's words\")")
       (proposed, kind, quote) = said
-      // a comparison is written by code, and looked at against the law's own quantities
+      // each condition is what must hold and the passage's words for it; a comparison is written by code
       whole <- proposed match
-        case Term.Struct("when", Vector(law, c)) => Compare.read(c, before ++
-            Rules.read(law).toOption.fold(Vector.empty)(Joined(_).quantities)).fold(Right(proposed))(_.flatMap {
-          case (t, words) => check(kind == "stated" && words.length >= 8 && flat(p.text).contains(flat(words)),
-            "the words of its condition are not in the text").map(_ => Term.of("when", law, t)) })
+        case Term.Struct("when", Vector(law, c)) =>
+          val dims = before ++ Rules.read(law).toOption.fold(Vector.empty)(Joined(_).quantities)
+          def told(words: String) = check(flat(words).length >= 8 && flat(p.text).contains(flat(words)),
+            "the words of its condition are not in the text")
+          check(kind == "stated", "an example has no condition").flatMap(_ =>
+            Compare.parts(c).foldLeft[Either[String, Vector[Term]]](Right(Vector.empty))((acc, part) =>
+              acc.flatMap(done => Compare.read(part, dims).fold(part match
+                case Term.Struct("holds", Vector(Term.Text(conditioned(_, words)))) => told(words).map(_ => part)
+                case _ => Left("a condition is what must hold, and the passage's words for it"))(
+                _.flatMap((t, words) => told(words).map(_ => t))).map(done :+ _))))
+            .map(ps => Compare.all(ps.distinct).fold(law)(Term.of("when", law, _)))
         case _ => Right(proposed)
-      inner <- whole match
-        case Term.Struct("when", Vector(s, Term.Struct("holds", Vector(Term.Text(conditioned(_, words)))))) =>
-          if kind == "example" then Left("an example has no condition")
-          else if flat(words).length < 8 || !flat(p.text).contains(flat(words)) then
-            Left("the words of its condition are not in the text")
-          else Right(s)
-        case Term.Struct("when", Vector(s, c)) if whole != proposed && Compare.split(Some(c))._2.isEmpty => Right(s)
-        case Term.Struct("when", _) => Left("a condition is what must hold, and the passage's words for it")
-        case s => Right(s)
+      inner = whole match { case Term.Struct("when", Vector(s, _)) => s; case s => s }
       // an equality says much in little
       _ <- check(flat(quote).length >= (if quote.contains('=') then 5 else 8) && flat(p.text).contains(flat(quote)),
         "the words quoted are not in the text")
@@ -139,6 +138,8 @@ object Compile:
   private def silent(d: Declared, quote: String): Option[String] = d.solver match
     case f: Formula =>
       val said = flat(quote)
+      // "the amount m c^(2) is known as the rest energy" is an equality said in words
+      val equal = said.contains('=') || (said.contains("known as") || said.contains("called")) && said.contains("^(")
       // a part tells the quantity if no other quantity of the law has it: `energy` tells no kind of energy
       val parts = f.places.map(_._1.split('_').toSet.filter(_.length > 2))
       val named = parts.zipWithIndex.count((ps, i) =>
@@ -148,9 +149,9 @@ object Compile:
       val lost = Vector("half" -> "2", "twice" -> "2", "double" -> "2", "third" -> "3", "quarter" -> "4").find((w, n) =>
         s"\\b$w\\b".r.findFirstIn(said).nonEmpty && !s"(^|[^0-9^])$n".r.findFirstIn(law).nonEmpty)
       lost.map((w, _) => s"the words quoted say '$w', and the formula does not").orElse(
-        Option.when(!said.contains('=') && named < 2)(
+        Option.when(!equal && named < 2)(
           "the words quoted name one quantity or none: quote those that say the law")).orElse(
-        Option.when(!said.contains('='))(unsaid(f, said)).flatten)
+        Option.when(!equal)(unsaid(f, said)).flatten)
     case _ => None
   /** what a formula does with its quantities is in the words too: "describes mass and its distribution" multiplies
    * nothing. What it does with a number (a half, a sign) is no such doing, and is looked at above */

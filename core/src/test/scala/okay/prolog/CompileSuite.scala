@@ -101,6 +101,33 @@ class CompileSuite extends munit.FunSuite:
       assert(bad.refused.exists(_.why.contains(why)), bad.refused.toString)
   }
 
+  test("an amount the book names is a law; two conditions of one law are both looked at") {
+    val p = Passage("r", "The amount m c^(2) is known as the rest energy of the particle.\nIf the mass is constant, " +
+      "F = m a.\nThis breaks down near the speed of light.")
+    def read(s: String) = run(handle(Compile.book[Read](Vector(p), Constants.si, mends = 0),
+      Handler.tail[Read, Pure, Book, Book](pure)([X] => (op: Read[X]) =>
+        op match { case Read.Propose(_, _, _) => Vector(s) })))
+    val rest = """:- solver(rest_energy(rest_energy:"J", mass:"kg", speed_of_light:"m/s"),
+      formula("rest_energy = mass * speed_of_light^2")) @ stated("The amount m c^(2) is known as the rest energy")."""
+    assertEquals(read(rest).rules.solvers.size, 1)
+    val constant = Compile.condition("the mass does not change", "If the mass is constant")
+    def law(end: Term) = s"""
+      :- solver(force(force:"N", mass:"kg", acceleration:"m/s^2"), formula("force = mass * acceleration"))
+      when ($constant, $end) @ stated("F = m a")."""
+    val end = Compare.said("far_below", "velocity", "speed_of_light", "This breaks down near the speed of light")
+    val b = read(law(end))
+    assertEquals(b.rules.solvers.values.flatMap(_.when).map(Compare.parts(_).size).toVector, Vector(2))
+    assertEquals(Rules.parse(b.rules.text), Right(b.rules))
+    // made ready, the computed one stays and the other is asked with its law; and that once
+    val r = Joined.ready(b.rules)
+    val (compares, asked) = Compare.split(r.solvers.values.head.when)
+    assertEquals((compares.size, asked.size), (1, 1))
+    assert(asked.head.toString.contains("only if: the mass does not change"), asked.head.toString)
+    assertEquals(Joined.ready(r), r)
+    // words the passage does not have take the law away with them
+    assertEquals(read(law(Compare.said("far_below", "velocity", "speed_of_light", "It is low"))).rules.solvers.size, 0)
+  }
+
   test("a number the words say is in the law") {
     val p = Passage("p", "Kinetic energy is half of the velocity squared times the mass.")
     def kept(formula: String) =
