@@ -3,3 +3,10 @@ address and title are each file's first lines. `questions-2.tsv` was written aft
 which book it needs (`a` force-work-power, `b` energy, `ab` both, `-` neither), the answer in SI, the question.
 `questions-3.tsv` was written before the reader learned a law's own conditions; `questions-ru.tsv`, in Russian, repeats
 questions of the first two sets and has one new. None of them is ever trained on.
+
+Three more, fetched on 2026-12-30, also CC BY-SA 4.0, for the border of classical physics: `newton.txt` (Physics with
+Calculus), `motion.txt` (Physics Study Guide) and `relativity.txt` (Special Relativity, Dynamics). The last two are
+excerpts: parts of the page are left out, nothing is reworded. For them `a` is the program of the first two chapters, `b`
+that of these three. `questions-5.tsv` was written before they were read, and the code was mended after its exams were
+seen; `questions-6.tsv` was written after those mends and before any program answered it. In both, the answers near the
+speed of light are the relativistic ones: what the older chapters alone would say there is a wrong answer.

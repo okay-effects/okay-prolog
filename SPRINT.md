@@ -25,7 +25,7 @@
 - [x] P10a A solver is an effect that gives facts on demand (`Solvers`): `formula` and `find` through `World.Perform`,
       no way of their own in the engine.
 - [x] P10b `find` joins any predicate that answers with facts (`facts([…])`), not formulas alone.
-- [ ] P10c A law has several conditions: F = ma of constant mass and of low speeds; the reader keeps one.
+- [x] P10c A law has several conditions: F = ma of constant mass and of low speeds; the reader keeps both.
 - [ ] P11 Quanta, as far as formulas go: photon energy, de Broglie, photoeffect, hydrogen levels.
 - [ ] P8f A change where the quantity is zero at the end: `change = -1 * quantity`. A value that cannot be negative.
 - [ ] P9b Several books at once, `<model>+physics+chemistry`: their programs joined, their rows added.
