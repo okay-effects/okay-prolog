@@ -91,6 +91,9 @@ final case class Told(reading: Exam.Reading, answers: Answers):
   def less: String = values match
     case Vector(v) if name.startsWith("change in ") && v.startsWith("-") =>
       s", that is ${v.drop(1)} less than at the beginning"
+    // "how strong is the force that stops it": its size, and that it is against
+    case Vector(v) if v.startsWith("-") && Set("force", "acceleration", "velocity", "momentum")(name.split(' ').last) =>
+      s", that is ${v.drop(1)} against the direction counted as positive"
     case _ => ""
   /** the answer alone */
   def sentence: String = values match

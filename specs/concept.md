@@ -374,3 +374,36 @@ negative height.
 
 Next: a law's quote must speak of its values, not only of its left side; a law keeps its condition as the book says it;
 verdicts by several askings, with the split shown; exams run several times, reasons judged and not numbers only.
+
+### The border of classical physics
+
+2026-12-30, the same model. To the two chapters three more were joined: Newton's laws, motion, and the dynamics of
+special relativity (`examples/physics/README.md`). A question near the speed of light has the relativistic answer; what
+the older chapters alone would say there is wrong. Four readings were made; two of them lost F = ma and are not used.
+Of the other two, r4 and r5, the questions the books answer, each set written before any program saw it:
+
+| set, first time asked | answerable | r4 right / none / wrong | r5 right / none / wrong | mended after it |
+|---|---|---|---|---|
+| questions-7 | 19 | 17 / 1 / 1 | 17 / 1 / 1 | a first velocity was read as the last one: −16 m |
+| questions-8 | 20 | 18 / 1 / 1 | 18 / 1 / 1 | the change −750 J where the loss, 750 J, was the key |
+| questions-9 | 19 | 18 / 0 / 1 | 19 / 0 / 0 | a loss of 400 J given as a gain, by "the work is the energy" |
+| questions-10 | 20 | 20 / 0 / 0 | 20 / 0 / 0 | |
+
+The 12 questions of these sets that no book answers were left unanswered every time. So the last set shows no error in
+20 questions of the kinds seen before, in new words; it does not show how often new kinds fail, and each set before it
+did find a fault.
+
+With the program of questions-10 the older sets were asked again (they were all looked at while mending, so they
+flatter it). Reading r4: sets 5, 6, 7 and 9 right in 66 of 67, 1 none; set 8 in 19 of 20; sets 1–4 and the Russian one
+right in 45 of 53, 5 several with the right one among them, 2 none, 1 marked wrong. r5 leaves 6 without an answer in sets
+5–7, most of them the relativistic kinetic energy, so r4 is the one installed.
+
+- **Marked wrong and not a wrong number**: "how much does it lose" −750 J (set 8), "how strong is the force" that stops a
+  ball −12 N (set 1). The size is right and the minus is true, but it is not what was asked. The program now says
+  "−750 J, that is 750 J less than at the beginning", and of a force that it is against the direction counted as positive.
+  The momentum 6 kg m/s, marked wrong in sets 2 and the Russian one, is right since the new chapters.
+- **The exam itself hid an error.** Once a gain of +750 J was counted as right, because the key of set 8 had no minus. It
+  was found only by reading the reasons of a similar question.
+- **On the first two chapters it is no better than before**: of the 27 questions of sets 1–3 and the Russian one that need
+  both, 22 right, 3 several, 1 none, 1 marked wrong (the reading before: 24, 2, 1, 0).
+- Left: lifting gives a second value (the acceleration taken for that of gravity); a body thrown up has no answer.

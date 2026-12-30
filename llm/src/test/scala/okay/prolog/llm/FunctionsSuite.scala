@@ -164,7 +164,9 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(told("change_in_energy", "-750[J]").sentence,
       "The change in energy is -750 J, that is 750 J less than at the beginning.")
     assertEquals(told("change_in_energy", "750[J]").sentence, "The change in energy is 750 J.")
-    assertEquals(told("force", "-7[N]").sentence, "The force is -7 N.")
+    assertEquals(told("force", "-7[N]").sentence,
+      "The force is -7 N, that is 7 N against the direction counted as positive.")
+    assertEquals(told("work", "-7[J]").sentence, "The work is -7 J.")
   }
 
   test("a model runs the program: its call is answered, and it goes on") {
