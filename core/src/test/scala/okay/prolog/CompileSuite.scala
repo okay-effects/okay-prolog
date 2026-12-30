@@ -115,6 +115,24 @@ class CompileSuite extends munit.FunSuite:
       "omega: angular speed (rad/s)"), 0)
   }
 
+  test("an equality nothing was read from is asked about once more, and is told if nothing comes of it") {
+    val p = Passage("p", "Work is force times way:\nW = F x\nand power is the rate of work.")
+    val law = ":- solver(work(work:\"J\", force:\"N\", way:\"m\"), formula(\"work = force * way\")) @ stated(\"W = F x\")."
+    def read(second: Vector[String]) =
+      var asked = Vector.empty[(Vector[Key], Vector[Refused])]
+      val b = run(handle(Compile.book[Read](Vector(p, p)), Handler.tail[Read, Pure, Book, Book](pure)([X] =>
+        (op: Read[X]) => op match { case Read.Propose(_, known, refused) =>
+          asked = asked :+ (known, refused)
+          if refused.isEmpty then Vector.empty[String] else second })))
+      (b, asked)
+    val (b, asked) = read(Vector(law))
+    assertEquals((b.rules.solvers.size, b.refused), (1, Vector.empty))
+    // read once, it is not asked about at the next reading, which is told the names
+    assertEquals(asked.map(_._2.size), Vector(0, 1, 0))
+    assert(asked.last._1.contains(Key("force", 0)))
+    assertEquals(read(Vector.empty)._1.refused.map(_.why).distinct, Vector("nothing was read from this equality"))
+  }
+
   test("an example that does not follow is told") {
     val b = compiled(good.updated(0, good(0).replace("way / time", "2 * way / time")))
     assertEquals(b.examples.filterNot(_.holds).map(_.why), Vector("it does not follow"))

@@ -30,7 +30,9 @@ object Compile:
   def book[R[_]](passages: Vector[Passage], base: Rules = Rules.none, mends: Int = 1)(using In[Read, R]): Book ! R =
     type Got = (Rules, Vector[(Term, String)], Vector[Refused])
     def one(p: Passage, got: Got, left: Int, before: Vector[Refused]): Got ! R =
-      val known = (got._1.byKey.keys ++ got._1.solvers.keys).toVector.distinct.sortBy(_.toString)
+      // a quantity has no places: one named already keeps its name
+      val known = (got._1.byKey.keys ++ got._1.solvers.keys ++ Joined(got._1).quantities.map((n, _) => Key(n, 0)))
+        .toVector.distinct.sortBy(_.toString)
       perform[Read](Read.Propose(p, known, before)).flatMap { said =>
         val (bad, good) = said.partitionMap(s => judge(s, p, base).flatMap(agrees(_, got._1)).left.map(Refused(s, _)))
         val next = good.foldLeft(got) { case ((rules, examples, refused), item) => item match
@@ -41,9 +43,20 @@ object Compile:
           case Item.Worked(goal, quote) => (rules, (examples :+ (goal, quote)).distinct, refused) }
         // kept even if mended since: what a reading lost must be seen
         val told = (next._1, next._2, (next._3 ++ bad).distinct)
-        if bad.nonEmpty && left > 0 then one(p, told, left - 1, bad) else pure[Got, R](told) }
+        val lost = unread(p, told._1, told._3)
+        if (bad ++ lost).nonEmpty && left > 0 then one(p, told, left - 1, bad ++ lost)
+        else pure[Got, R](told.copy(_3 = told._3 ++ lost)) }
     passages.foldLeft(pure[Got, R]((base, Vector.empty, Vector.empty)))((acc, p) =>
       acc.flatMap(one(p, _, mends, Vector.empty))).map((rules, examples, refused) => prove(rules, examples, refused))
+
+  /** THE EQUALITIES OF A PASSAGE NOTHING WAS READ FROM: a reader forgets a law now and then, and says nothing of it */
+  private def unread(p: Passage, rules: Rules, refused: Vector[Refused]): Vector[Refused] =
+    val read = (rules.solvers.values.flatMap(_.from) ++ rules.clauses.flatMap(_.from)).map(s => flat(s.quote)).toVector ++
+      refused.map(r => flat(Parse.term(r.sentence).toOption.collect {
+        case Term.Struct("@", Vector(_, Term.Struct(_, Vector(Term.Text(q))))) => q }.getOrElse(r.sentence)))
+    p.text.split("\n").map(_.trim).toVector.filter(l => l.length >= 5 && l.length <= 300 && l.contains('=')).distinct
+      .filterNot(l => read.exists(q => q.contains(flat(l)) || (q.length >= 5 && flat(l).contains(q))))
+      .map(l => Refused(s"law @ stated(${Term.text(l)}).", "nothing was read from this equality"))
 
   private enum Item:
     case Rule(rules: Rules)
@@ -74,7 +87,9 @@ object Compile:
           else Right(s)
         case Term.Struct("when", _) => Left("a condition is what must hold, and the passage's words for it")
         case s => Right(s)
-      _ <- check(flat(quote).length >= 8 && flat(p.text).contains(flat(quote)), "the words quoted are not in the text")
+      // an equality says much in little
+      _ <- check(flat(quote).length >= (if quote.contains('=') then 5 else 8) && flat(p.text).contains(flat(quote)),
+        "the words quoted are not in the text")
       _ <- numerals(inner.toString).filterNot(Set("0", "1", "2")).find(n =>
         !inner.numbers.exists(Term.show(_).startsWith(n)) && !numerals(quote).contains(n))
         .map(n => s"the number $n is not in the words quoted").toLeft(())

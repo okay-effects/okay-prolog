@@ -44,9 +44,14 @@ object Reader:
   private def quoted(sentence: String) = sentence.drop(sentence.lastIndexOf(" @ ") + 3).stripSuffix(".")
 
   private def task(p: Passage, known: Vector[Key], refused: Vector[Refused]): String =
-    s"$card\n\n" + (if known.isEmpty then "" else s"Predicates there are already: ${known.mkString(", ")}\n\n") +
+    val (quantities, predicates) = known.partition(_.arity == 0)
+    s"$card\n\n" + (if predicates.isEmpty then "" else
+      s"Predicates there are already: ${predicates.mkString(", ")}\n\n") + (if quantities.isEmpty then "" else
+        s"Quantities named already: ${quantities.map(_.name).mkString(", ")}. Of one of these, use this very name; " +
+          "of another quantity, another.\n\n") +
       s"The passage:\n${p.text}\n" + (if refused.isEmpty then "" else
-        "\nWhat was read from these words was refused. Read them again, mended, or leave them out; only these:\n" +
+        "\nWhat was read from these words was refused, or nothing was. Read them again, mended, or leave them out; " +
+          "only these:\n" +
           refused.map(r => s"${quoted(r.sentence)}   refused: ${r.why}").mkString("\n"))
 
   /** a reply held to a JSON schema */
