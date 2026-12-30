@@ -139,7 +139,7 @@ final class Joined(val rules: Rules):
           (by.flatMap(_.sources) ++ s.quotes ++ l.by.from ++
             Option.when(s.rounded)(Source("rounded", s"${l.name}, its numbers to a few digits"))).distinct,
           (by.flatMap(_.when) ++ when).distinct, at, taken,
-          by.exists(_.narrow) || Compare.ends(l.by.when).nonEmpty,
+          by.exists(_.narrow) || Compare.split(l.by.when)._1.nonEmpty,
           (by.flatMap(_.because) ++ s.because).distinct)
       case _ => None
     /** the facts of a law for the values there are: computed, or as they were told, or wanted */
@@ -205,7 +205,8 @@ final class Joined(val rules: Rules):
     val good = all.toVector.filter(_._1._1 == target).flatMap(_._2).filter(f => law(f) && begins(f) && within(f))
     /** THE LAWS' OWN NAMES GO FIRST: a quantity taken on trust for another is a guess made where the laws lack one.
      * Where they lack none, the guess is no second opinion. If what the laws stand on is refused, it is heard again */
-    val guesses = names.filter(_.when.nonEmpty).map(s => Set(s.a, s.b)).toSet
+    val (guessed, sure) = names.partition(_.when.nonEmpty)
+    val guesses = guessed.map(s => Set(s.a, s.b)).toSet -- sure.map(s => Set(s.a, s.b))
     val own = good.filter(f => (f.taken & guesses).isEmpty)
     Joined.Ways((if own.isEmpty then good else own).sortBy(_.steps.size), whole,
       wants.distinct,
@@ -261,11 +262,21 @@ object Joined:
         c.split(java.util.regex.Pattern.quote(onlyIf), 2).last }
       said.flatMap(Compare.constant(_, r.constants.keys.toVector.sorted, alike)).headOption
         .fold(d)(c => d.copy(when = Compare.all(c +: d.when.toVector.flatMap(Compare.parts))))))
+    // one passage read twice, "where the speed equals light's" and "where it does not": the second is a misreading
+    def opposite(d: Declared) = Compare.split(d.when)._2.exists { case Term.Struct("holds", Vector(Term.Text(c))) =>
+      Compare.constant(c.split(java.util.regex.Pattern.quote(onlyIf), 2).last.replace("not equal", "equal")
+        .replace("is not the", "is the"), r.constants.keys.toVector.sorted, alike).nonEmpty
+      case _ => false } && !Compare.split(d.when)._1.exists(Compare.equality)
+    val exactly = equal.values.toVector.filter(d => Compare.split(d.when)._1.exists(Compare.equality)).map(_.solver)
+      .collect { case f: Formula => f }
+    val kept = equal.filterNot((_, d) => d.solver match
+      case f: Formula => opposite(d) && exactly.exists(one(f, _)((x, y) => size(x) == size(y)).nonEmpty)
+      case _ => false)
     val angles = Joined(r).laws.flatMap(l => l.solver match
       case f: Formula => f.places.collect { case (n, d) if d.isNone &&
         s"(cos|sin)\\($n\\)".r.findFirstIn(s"${f.left} ${f.right}").nonEmpty => n }
       case _ => Vector.empty).distinct.filterNot(n => r.defaults.exists(_.name == n))
-    val whole = beginnings(followed(narrowed(r.copy(solvers = equal))))
+    val whole = beginnings(followed(narrowed(r.copy(solvers = kept))))
     val stays = steady(whole)
     // nor is a whole with such a part ever nothing, or some other part alone; and what there was at first is told by
     // nothing but its own name
@@ -322,7 +333,8 @@ object Joined:
       laws.filter((_, _, f) => f.left == Expr.Var(x) && !f.right.vars.contains(x))
     /** what is another at the beginning, of all that `x` stands on */
     def varying(x: String, seen: Set[String] = Set.empty): Set[String] =
-      if named(s"$initial$x") then Set(x) else if seen(x) then Set.empty else
+      if r.constants.contains(x) || (seen(x) && !named(s"$initial$x")) then Set.empty
+      else if named(s"$initial$x") then Set(x) else
         val by = telling(x).flatMap((_, _, f) => f.right.vars.flatMap(varying(_, seen + x)))
         if by.isEmpty then Set.empty else by.toSet + x
   /** WHAT STAYS WHILE THE WHOLE CHANGES: by its own laws the total energy moves with the velocity and the rest energy
@@ -380,32 +392,33 @@ object Joined:
       .map(y => Same(y, x, None, Some(Source("said", "a speed is the size of a velocity", "language")))))
   def size(name: String): String = name.split('_').map(p => if p == "speed" then "velocity" else p).mkString("_")
 
+  /** the names of `g` as `f` calls them, if the two are one formula */
+  private def one(f: Formula, g: Formula)(related: (String, String) => Boolean): Option[Map[String, String]] =
+    val calls = g.places.flatMap((n, d) => f.places.filter((m, e) => d == e && related(n, m))
+      .sortBy((m, _) => (m != n, size(m) != size(n))).headOption.map(n -> _._1)).toMap
+    Option.when(f.places.size == g.places.size && calls.size == g.places.size &&
+      calls.values.toSet.size == calls.size)(calls).filter { _ =>
+      Vector(3, 5).forall { k =>
+        val (x, dim) = g.places.head
+        def value(n: String, i: Int) = Quantity(Rational(BigInt(k + 2 * i), BigInt(7)),
+          f.places.find(_._1 == n).get._2)
+        val given_ = g.places.tail.zipWithIndex.map { case ((n, _), i) => calls(n) -> value(calls(n), i) }.toMap
+        def at(h: Formula, call: String => String) = h.answer(h.places.map((n, _) =>
+          given_.get(call(n)).fold(Term.Var("X", 0))(Term.Num(_)))).toOption.flatMap(_.headOption)
+          .map(_.args(h.places.indexWhere((n, _) => call(n) == calls(x))))
+        (at(f, identity), at(g, calls)) match
+          case (Some(Term.Num(a)), Some(Term.Num(b))) => a.dim == dim && near(a, b)
+          case _ => false } }
   /** ONE BOOK HOLDS A LAW ALWAYS, ANOTHER SAYS WHERE IT ENDS: the same formula has the narrower condition in both. So
    * what a book of low speeds says of energy is not told of high ones, once a book that knows them is there */
   def narrowed(r: Rules): Rules =
     // by its name too: the translational kinetic energy is a kinetic energy
     def related(x: String, y: String) = size(x) == size(y) || r.same.exists(s => Set(s.a, s.b) == Set(x, y)) ||
       !change_(x) && !change_(y) && (kind(x, y) || kind(y, x))
+    def one(f: Formula, g: Formula) = Joined.one(f, g)(related)
     val limited = r.solvers.values.toVector.flatMap(d => d.solver match
       case f: Formula => Some(f -> Compare.ends(d.when)).filter(_._2.nonEmpty)
       case _ => None)
-    /** the names of `g` as `f` calls them, if the two are one formula */
-    def one(f: Formula, g: Formula): Option[Map[String, String]] =
-      val calls = g.places.flatMap((n, d) => f.places.filter((m, e) => d == e && related(n, m))
-        .sortBy((m, _) => (m != n, size(m) != size(n))).headOption.map(n -> _._1)).toMap
-      Option.when(f.places.size == g.places.size && calls.size == g.places.size &&
-        calls.values.toSet.size == calls.size)(calls).filter { _ =>
-        Vector(3, 5).forall { k =>
-          val (x, dim) = g.places.head
-          def value(n: String, i: Int) = Quantity(Rational(BigInt(k + 2 * i), BigInt(7)),
-            f.places.find(_._1 == n).get._2)
-          val given_ = g.places.tail.zipWithIndex.map { case ((n, _), i) => calls(n) -> value(calls(n), i) }.toMap
-          def at(h: Formula, call: String => String) = h.answer(h.places.map((n, _) =>
-            given_.get(call(n)).fold(Term.Var("X", 0))(Term.Num(_)))).toOption.flatMap(_.headOption)
-            .map(_.args(h.places.indexWhere((n, _) => call(n) == calls(x))))
-          (at(f, identity), at(g, calls)) match
-            case (Some(Term.Num(a)), Some(Term.Num(b))) => a.dim == dim && near(a, b)
-            case _ => false } }
     r.copy(solvers = r.solvers.map((k, d) => k -> (d.solver match
       case f: Formula if Compare.split(d.when)._1.isEmpty =>
         // a law that itself counts with the speed of light does not end far below it, whatever another reading says

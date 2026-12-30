@@ -616,3 +616,34 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(Compare.constant("the speed is not equal to the speed of light", Vector("speed_of_light"),
       _ => Vector("velocity")), None)
   }
+
+  test("a sure way is not lost to one that ends; one quantity said to be so is no guess; opposite readings of a case") {
+    val light = "the object's speed equals the speed of light in a vacuum"
+    val r = Joined.ready(Constants.si ++ rules(s"""
+      :- effect(holds/1, said).
+      :- solver(rest(rest_energy:"J", mass:"kg", speed_of_light:"m/s"),
+        formula("rest_energy = mass * speed_of_light^2")) when holds("it is at rest") @ stated("E0", "R").
+      :- solver(any(energy:"J", mass:"kg", speed_of_light:"m/s"), formula("energy = mass * speed_of_light^2"))
+        when holds("$light") @ proved("E", "Q").
+      :- solver(way(way:"m", velocity:"m/s", time:"s"), formula("way = velocity * time")) @ proved("v", "N").
+      :- solver(all(energy:"J", rest_energy:"J"), formula("energy = 1 * rest_energy")) @ proved("e", "R").
+      :- solver(wave(wavelength:"m", planck_constant:"J*s", mass:"kg", speed_of_light:"m/s"),
+        formula("planck_constant / wavelength = mass * speed_of_light")) when holds("$light") @ stated("mc", "Q").
+      :- solver(wave_2(wavelength:"m", planck_constant:"J*s", mass:"kg", speed_of_light:"m/s"),
+        formula("wavelength = planck_constant / (mass * speed_of_light)"))
+        when holds("${light.replace("equals", "is not equal to")}") @ stated("mc", "Q")."""))
+    assertEquals(r.solvers.keySet.map(_.name).filter(_.startsWith("wave")), Set("wave"))
+    val all = r.solvers.values.flatMap(d => Compare.split(d.when)._2)
+      .collect { case Term.Struct("holds", Vector(Term.Text(c))) => c }.toSet
+    assertEquals(ask(r, "find(rest_energy, [mass = 1[kg], velocity = 3[m/s]], V)", yes = all).ways.size, 1)
+
+    val named = rules("""
+      :- effect(holds/1, said).
+      :- same(x, y) @ said("x is y").
+      :- same(x, y) when holds("the only x here is the y").
+      :- solver(p(x:"m", w:"m"), formula("x = 2 * w")).
+      :- solver(q(y:"m", w:"m", k:"1"), formula("y = k * w")).""")
+    // two laws disagree, and that is told
+    assertEquals(values(ask(named, "find(y, [w = 1[m], k = 3], V)", yes = Set("the only x here is the y"))),
+      Set("2[m]", "3[m]"))
+  }

@@ -132,8 +132,8 @@ object Exam:
   /** the quantities whose first and last value are one number that the question tells once */
   def twice(known: Map[String, Quantity], told: Map[String, String], question: String): Vector[String] =
     known.keys.toVector.sorted.filter(x => known.get(s"$initial$x").contains(known(x)) && !known(x).value.isZero &&
-      "[0-9]+(?:[.,][0-9]+)?".r.findFirstIn(told(x)).exists(n =>
-        s"(?<![0-9.,])${java.util.regex.Pattern.quote(n)}(?![0-9]|[.,][0-9])".r.findAllIn(question).size == 1))
+      number.findFirstIn(told(x)).exists(n => number.findAllIn(question).count(_ == n) == 1))
+  private val number = "[0-9]+(?:[.,][0-9]+)?".r
   /** which of the two it is, a choice; what is not told is not known */
   private def moment[R[_]](r: Reading, x: String, question: String)(using In[Llm, R]): Reading ! R =
     val (first, name) = (s"$initial$x", x.replace('_', ' '))
