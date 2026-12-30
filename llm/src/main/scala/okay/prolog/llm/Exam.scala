@@ -47,7 +47,32 @@ object Exam:
           val kind = if k == "same" && k2 == "same" then "same" else "if"
           if kind == "same" then Same(x, y, None, Some(Source("said", s"$x is $y: $why")))
           else Same(x, y, Some(Joined.holds(s"the number for $x is that for $y")), None) } }
-      .map(same => Joined.ready(r.copy(same = r.same ++ same)))
+      .flatMap(same => settled(r.copy(same = r.same ++ same), said)).map(Joined.ready)
+
+  /** names that cannot all be one quantity, for a law tells two of them apart: the model says which `same` is false,
+   * until the laws agree with all that are left */
+  private def settled[R[_]](r: Rules, said: String => Unit)(using In[Llm, R]): Rules ! R =
+    Joined.contradiction(r) match
+      case None => pure(r)
+      case Some(path) =>
+        val names = path.flatMap(s => Vector(s.a, s.b)).toSet
+        val laws = r.solvers.values.toVector.filter(d => d.solver match
+          case f: Formula => names.count(n => f.places.exists(_._1 == n)) > 1
+          case _ => false)
+          .map(d => s"- ${d.solver match { case f: Formula => s"${f.left} = ${f.right}"; case _ => "" }}" +
+            d.from.fold("")(s => s" (\"${s.quote}\")"))
+        val text = s"Laws of a physics book:\n${laws.mkString("\n")}\n\nThese names were taken for one quantity:\n" +
+          path.zipWithIndex.map((s, i) => s"${i + 1}. `${s.a}` is `${s.b}`").mkString("\n") +
+          "\n\nThey cannot all be right: the laws tell two of these quantities apart. Which one is false? A length " +
+          "is not the change of it.\nReply as {\"why\":\"…\",\"false\":1}, `why` in a few words."
+        val schema = "{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\"},\"false\":{\"enum\":[" +
+          s"${(1 to path.size).mkString(",")}]}},\"required\":[\"why\",\"false\"],\"additionalProperties\":false}"
+        Llm.complete[R](Reader.held(Reader.say(text, 300), "false", schema)).flatMap { f =>
+          // a reply that cannot be read takes all of them away: no name is better than a false one
+          val out = scala.util.Try(path(Json.fromText(f.reply.content)("false").render.toDouble.toInt - 1)).toOption
+            .fold(path)(Vector(_))
+          said(s"not the same: ${out.map(s => s"${s.a} and ${s.b}").mkString("; ")}")
+          settled(r.copy(same = r.same.filterNot(out.contains)), said) }
 
   /** THE QUESTION ASKED OF THE PROGRAM by `find`; its conditions are put to the model with the question's words, each
    * once: `told` goes on to the next program asked the same */
@@ -69,7 +94,9 @@ object Exam:
       Json.obj("name" -> Json.Str(n), "value" -> Json.Str(Functions.shown(q))))), "target" -> Json.Str(target)).render
     def goal: Term = Term.of("find", Term.atom(target), Term.list(known.toVector.sortBy(_._1).map((n, q) =>
       Term.of("=", Term.atom(n), Term.Num(q)))), Term.Var("Value", 0))
-  def read[R[_]](names: Vector[String], question: String)(using In[Llm, R]): Reading ! R =
+  /** `fits`: whether a quantity of that name is measured so; ten metres a second are no distance */
+  def read[R[_]](names: Vector[String], question: String, fits: (String, Quantity) => Boolean = (_, _) => true)(using
+      In[Llm, R]): Reading ! R =
     val quoted = (names :+ "none").map(n => s"\"$n\"").mkString(",")
     val schema = "{\"type\":\"object\",\"properties\":{\"known\":{\"type\":\"array\",\"items\":{\"type\":\"object\"," +
       s"\"properties\":{\"name\":{\"enum\":[$quoted]},\"value\":{\"type\":\"string\"}}," +
@@ -82,8 +109,13 @@ object Exam:
       // the asked quantity at another moment is not the asked one
       val told = j("known").list.toVector.filter(k => !Set("none", target)(k("name").string))
         .map(k => k("name").string -> k("value").string)
-      Reading(target, told.flatMap((n, v) => value(v).map(n -> _)).toMap,
-        told.collect { case (n, v) if value(v).isEmpty => s"$n is '$v'" }) }
+      val (known, unread) = told.partitionMap((n, v) =>
+        value(v).filter(fits(n, _)).map(n -> _).toLeft(s"$n is '$v'"))
+      Reading(target, known.toMap, unread) }
+  /** as the laws of a program measure it; a name they do not speak of may be anything */
+  def fitting(quantities: Vector[(String, okay.calc.Dim)]): (String, Quantity) => Boolean =
+    val dims = quantities.groupMap(_._1)(_._2)
+    (n, q) => dims.get(n).forall(_.contains(q.dim))
 
   /** a number with its unit as the question's language writes it: `1000 Вт`, `9,8 м/с²`, `40 kg·s⁻²`, `12 секунд` */
   private[llm] def value(said: String): Option[Quantity] =

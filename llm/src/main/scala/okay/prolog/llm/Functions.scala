@@ -214,7 +214,7 @@ object Functions:
   def byLaws[R[_]](program: Program, question: String)(using In[Llm, R]): Option[Told] ! R =
     val names = program.rules.joined.quantities.map(_._1).distinct
     if !joins(program.rules) then pure(None)
-    else Exam.read[R](names, question).flatMap(r =>
+    else Exam.read[R](names, question, Exam.fitting(program.rules.joined.quantities)).flatMap(r =>
       if r.target == "none" then pure(None)
       else program.ask[R](r.goal)(Reader.holds[R](question)).map(a => Some(Told(r, a))))
 

@@ -90,6 +90,31 @@ class CompileSuite extends munit.FunSuite:
     assertEquals(kept("The speed is the way divided"), 1)
   }
 
+  test("what the formula does is said by the words; a letter is no name, spelled out or not") {
+    val words = "Moment of inertia (I): Describes mass and its distribution (kg·m²). The moment is the mass times the " +
+      "square of the distance. Pressure is force per unit area. The gain is the end less the start. " +
+      "omega: angular speed (rad/s). The gain equals the negative loss"
+    def kept(values: String, formula: String, quote: String) =
+      val s = s":- solver(p($values), formula(\"$formula\")) @ stated(\"$quote\")."
+      run(handle(Compile.book[Read](Vector(Passage("p", words))), Handler.tail[Read, Pure, Book, Book](pure)([X] =>
+        (op: Read[X]) => op match { case Read.Propose(_, _, _) => Vector(s) }))).rules.solvers.size
+    val moment = "moment:\"kg*m^2\", mass:\"kg\", "
+    val describes = "Describes mass and its distribution (kg·m²)"
+    assertEquals(kept(moment + "distribution:\"m^2\"", "moment = mass * distribution", describes), 0)
+    val square = "The moment is the mass times the square of the distance"
+    assertEquals(kept(moment + "distance:\"m\"", "moment = mass * distance^2", square), 1)
+    assertEquals(kept(moment + "distance:\"m^2\"", "moment = mass / distance", square), 0)
+    val pressure = "pressure:\"Pa\", force:\"N\", area:\"m^2\""
+    assertEquals(kept(pressure, "pressure = force / area", "Pressure is force per unit area"), 1)
+    assertEquals(kept("gain:\"J\", end:\"J\", start:\"J\"", "gain = end - start",
+      "The gain is the end less the start"), 1)
+    // a sign, or a number, is no product
+    assertEquals(kept("gain:\"J\", loss:\"J\"", "gain = -1 * loss", "The gain equals the negative loss"), 1)
+    assertEquals(kept("change_in_ke:\"J\", loss:\"J\"", "change_in_ke = -1 * loss", "The gain equals the negative loss"), 0)
+    assertEquals(kept("angular_speed:\"s^-1\", omega:\"s^-1\"", "angular_speed = omega",
+      "omega: angular speed (rad/s)"), 0)
+  }
+
   test("an example that does not follow is told") {
     val b = compiled(good.updated(0, good(0).replace("way / time", "2 * way / time")))
     assertEquals(b.examples.filterNot(_.holds).map(_.why), Vector("it does not follow"))

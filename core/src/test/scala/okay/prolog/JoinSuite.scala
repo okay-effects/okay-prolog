@@ -140,6 +140,41 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(Joined.candidates(a ++ b ++ c), Vector.empty)
   }
 
+  test("a change is not the length it is a difference of, by any of its names; and names that say so contradict") {
+    val spring = rules("""
+      :- solver(squeeze(squeeze:"m", rest:"m", now:"m"), formula("squeeze = rest - now")) @ proved("s", "A").
+      :- solver(energy(energy:"J", stiffness:"N/m", change:"m"), formula("energy = 1/2 * stiffness * change^2"))
+        @ proved("e", "B").
+      :- same(change, squeeze) @ said("one").
+      :- same(change, rest) when holds("a").
+      :- same(change, now) when holds("b").
+      :- same(change, height) when holds("c").""")
+    assertEquals(Joined.contradiction(spring), None)
+    val r = Joined.ready(spring)
+    assertEquals(r.same.map(_.b), Vector("squeeze", "height"))
+    val goal = "find(energy, [stiffness = 40[N/m], squeeze = 2[m]], V)"
+    assertEquals(values(ask(r, goal, yes = Set("c"))), Set("80[J]"))
+    // the change is the squeeze, and the squeeze is the length now: the law of it says no
+    val false_ = Same("now", "change", None, None)
+    assertEquals(Joined.contradiction(spring.copy(same = spring.same :+ false_)).map(_.toSet),
+      Some(Set(spring.same.head, false_)))
+  }
+
+  test("no chain of names, each granted alone, makes two quantities of one law one") {
+    val r = rules("""
+      :- effect(holds/1, said).
+      :- solver(change(change:"m", rest:"m", now:"m"), formula("change = rest - now")).
+      :- solver(speed(speed:"m/s", way:"m", time:"s"), formula("speed = way / time")).
+      :- same(change, way) when holds("a").
+      :- same(way, rest) when holds("b").
+      :- same(way, now) when holds("c").
+      :- same(way, height) when holds("d").""")
+    val all = Set("a", "b", "c", "d")
+    assertEquals(values(ask(r, "find(change, [way = 2[m]], V)", yes = all)), Set("2[m]"))
+    // the height is the way, and the way the rest or the now; the change, 1 m, is neither of them by way of the way
+    assertEquals(values(ask(r, "find(now, [change = 1[m], height = 3[m]], V)", yes = all)), Set("2[m]", "3[m]"))
+  }
+
   test("made ready: laws no example proves, angles and changes get their conditions, in the program's own text") {
     val r = Joined.ready(b ++ rules("""
       :- solver(work(work:"J", force:"N", way:"m", angle:"1"),

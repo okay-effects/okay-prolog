@@ -1,6 +1,6 @@
 package okay.prolog
 
-import okay.calc.{Quantity, Rational}
+import okay.calc.{Expr, Quantity, Rational}
 import okay.scala3.*
 
 /** a piece of a book, and which book */
@@ -117,14 +117,42 @@ object Compile:
         s"\\b$w\\b".r.findFirstIn(said).nonEmpty && !s"(^|[^0-9^])$n".r.findFirstIn(law).nonEmpty)
       lost.map((w, _) => s"the words quoted say '$w', and the formula does not").orElse(
         Option.when(!said.contains('=') && named < 2)(
-          "the words quoted name one quantity or none: quote those that say the law"))
+          "the words quoted name one quantity or none: quote those that say the law")).orElse(
+        Option.when(!said.contains('='))(unsaid(f, said)).flatten)
     case _ => None
+  /** what a formula does with its quantities is in the words too: "describes mass and its distribution" multiplies
+   * nothing. What it does with a number (a half, a sign) is no such doing, and is looked at above */
+  private def unsaid(f: Formula, said: String): Option[String] =
+    def two(a: Expr, b: Expr) = a.vars.nonEmpty && b.vars.nonEmpty
+    def does(e: Expr): Vector[String] = e match
+      case Expr.Mul(a, b) => Option.when(two(a, b))("*").toVector ++ does(a) ++ does(b)
+      case Expr.Div(a, b) => Option.when(b.vars.nonEmpty)("/").toVector ++ does(a) ++ does(b)
+      case Expr.Sub(a, b) => Option.when(two(a, b))("-").toVector ++ does(a) ++ does(b)
+      case Expr.Add(a, b) => Option.when(two(a, b))("+").toVector ++ does(a) ++ does(b)
+      case Expr.Pow(a, k) => Option.when(a.vars.nonEmpty)(s"^$k").toVector ++ does(a)
+      case Expr.Sqrt(a) => "sqrt" +: does(a)
+      case _ => Vector.empty
+    // the units in brackets are no operation
+    val signs = said.replaceAll("\\([^)]*\\)", "")
+    (does(f.left) ++ does(f.right)).flatMap(o => done.get(o)).find((words, marks) =>
+      !words.exists(said.contains) && !marks.exists(signs.contains(_))).map((words, _) =>
+        s"the words quoted do not say what the formula does (${words.take(3).mkString(", ")}): quote those that do")
+  private val done: Map[String, (Vector[String], String)] = Map(
+    "*" -> (Vector("times", "product", "multipl"), "*·⋅×"),
+    "/" -> (Vector("divided", "per ", "ratio", "rate", "over ", "quotient"), "/"),
+    "-" -> (Vector("minus", "difference", "less", "subtract", "change"), "-−"),
+    "+" -> (Vector("sum", "plus", "total", "add", "and"), "+"),
+    "^2" -> (Vector("square"), "²^"), "^3" -> (Vector("cube"), "³^"), "sqrt" -> (Vector("root"), "√"))
   /** a law is of quantities called in words: a unit is no quantity, and a letter means another thing in each book */
   private def unnamed(name: String): Option[String] =
     if units(name.stripSuffix("s")) then Some(s"'$name' is a unit, not a quantity: how a unit is defined is no law")
-    else if name.length < 3 || name.split('_').exists(_.length == 1) then
+    else if name.length < 3 || name.split('_').exists(p =>
+        p.length == 1 || greek(p) || (p.length == 2 && !small(p))) then
       Some(s"'$name' is a letter: call the quantity in full words, as the passage does")
     else None
+  private val greek = ("alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma " +
+    "tau upsilon phi chi psi omega").split(' ').toSet
+  private val small = Set("of", "in", "at", "to", "on", "by", "is", "or", "no", "up", "as", "it", "an", "be", "do", "go")
   private val units = Set("meter", "metre", "second", "minute", "hour", "gram", "kilogram", "newton", "joule", "watt",
     "pascal", "hertz", "kelvin", "ampere", "volt", "ohm", "coulomb", "mole", "radian", "degree", "newton_meter",
     "newton_metre", "watt_second")

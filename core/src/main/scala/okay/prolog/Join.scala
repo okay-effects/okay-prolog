@@ -4,7 +4,8 @@ import okay.calc.{Dim, Quantity}
 
 /** a value found: what it is, by which steps, from which books, on what trust, and under which conditions */
 final case class Found(value: Quantity, steps: Vector[String] = Vector.empty, sources: Vector[Source] = Vector.empty,
-    when: Vector[Term] = Vector.empty, at: Map[(String, Dim), Quantity] = Map.empty):
+    when: Vector[Term] = Vector.empty, at: Map[(String, Dim), Quantity] = Map.empty,
+    taken: Set[Set[String]] = Set.empty):
   def books: Set[String] = sources.map(_.book).toSet.filter(_.nonEmpty)
 
 /**
@@ -35,6 +36,13 @@ final class Joined(val rules: Rules):
     val held = laws.filter(l => holds(l.by.when))
     val names = (rules.same ++ nearly).filter(s => holds(s.when))
     val told = known.map((n, q) => (n, q.dim) -> q)
+    val two = Joined.met(rules)
+    /** what a chain took for one another, `taken`, makes no two quantities of one law one, however many steps it took */
+    def sound(taken: Set[Set[String]]): Boolean = taken.isEmpty || {
+      val one = taken.foldLeft(Vector.empty[Set[String]]) { (groups, pair) =>
+        val (meet, apart) = groups.partition(g => (g & pair).nonEmpty)
+        apart :+ meet.foldLeft(pair)(_ ++ _) }
+      !one.exists(g => two.exists(_.subsetOf(g))) }
     val usual = rules.defaults.filter(d => holds(d.when) && !known.contains(d.name)).map(d =>
       (d.name, d.value.dim) -> Found(d.value, Vector(s"${d.name} is taken to be ${Term.show(d.value)}"),
         d.from.toVector, d.when.toVector, told.updated((d.name, d.value.dim), d.value)))
@@ -54,7 +62,8 @@ final class Joined(val rules: Rules):
     def round(have: Have): Have =
       val renamed = names.flatMap(s => Vector((s.a, s.b), (s.b, s.a)).flatMap((x, y) =>
         have.toVector.filter((q, _) => q._1 == x && spoken((y, q._2))).flatMap { case ((_, d), fs) =>
-          fs.flatMap(f => together(f.at.toVector :+ ((y, d) -> f.value)).map(at => (y, d) -> f.copy(at = at,
+          fs.filter(f => sound(f.taken + Set(x, y))).flatMap(f => together(f.at.toVector :+ ((y, d) -> f.value))
+            .map(at => (y, d) -> f.copy(at = at, taken = f.taken + Set(x, y),
             steps = f.steps :+ s"$y is taken to be $x", sources = (f.sources ++ s.from).distinct,
             when = (f.when ++ s.when).distinct))) }))
       val solved = held.flatMap(l => l.places.indices.flatMap { i =>
@@ -64,12 +73,13 @@ final class Joined(val rules: Rules):
         ways.flatMap { w =>
           val args = l.places.map(p => w.get(p).fold(Term.Var("X", 0))(f => Term.Num(f.value)))
           val by = w.values.toVector
-          l.solver.answer(args).toOption.toVector.flatten.flatMap(s => s.args(i) match
+          val taken = by.flatMap(_.taken).toSet
+          if !sound(taken) then Vector.empty else l.solver.answer(args).toOption.toVector.flatten.flatMap(s => s.args(i) match
             case Term.Num(q) => together(by.flatMap(_.at) :+ (l.places(i) -> q)).map(at => l.places(i) -> Found(q,
               (by.flatMap(_.steps) :+ s"${l.places(i)._1} = ${Term.show(q)} by ${l.name}").distinct,
               (by.flatMap(_.sources) ++ l.by.from ++
                 Option.when(s.rounded)(Source("rounded", s"${l.name}, its numbers to a few digits"))).distinct,
-              (by.flatMap(_.when) ++ l.by.when).distinct, at))
+              (by.flatMap(_.when) ++ l.by.when).distinct, at, taken))
             case _ => None) }
       })
       (renamed ++ solved).foldLeft(have) { case (h, (at, f)) => add(h, at, f) }
@@ -112,15 +122,40 @@ object Joined:
     r.copy(solvers = laws, effects = r.effects.updated(Key("holds", 1), "said"),
       defaults = r.defaults ++ angles.map(n => Default(n, Quantity.parse("0").get,
         Some(holds(s"$n is 0, the two directions are one")), None)),
-      same = (r.same ++ changes(r)).distinct)
+      same = (r.same.filterNot(s => s.when.nonEmpty && apart(r, s.a, s.b)) ++ changes(r)).distinct)
+
+  /** two quantities of one law are two, and so are all the names either has by `same`: a change in length is not the
+   * length it is the difference of, whatever the change is called */
+  private def apart(r: Rules, x: String, y: String): Boolean =
+    val (xs, ys) = (alike(r.same, x), alike(r.same, y))
+    met(r).exists(p => p.exists(xs) && p.exists(ys) && (p & xs) != (p & ys))
+  private def met(r: Rules): Set[Set[String]] =
+    Joined(r).laws.flatMap(l => l.places.combinations(2).map(_.map(_._1).toSet)).toSet
+  /** the names that are one quantity with `x`, with no condition */
+  private def alike(same: Vector[Same], x: String): Set[String] =
+    def go(all: Set[String]): Set[String] =
+      val next = all ++ same.filter(_.when.isEmpty).flatMap(s => Vector(s.a, s.b).filter(_ => all(s.a) || all(s.b)))
+      if next == all then all else go(next)
+    go(Set(x))
+
+  /** A CONTRADICTION: `same`s, one after another, that make two quantities of one law one. One of them is false, and
+   * the laws do not tell which */
+  def contradiction(r: Rules): Option[Vector[Same]] =
+    val sure = r.same.filter(_.when.isEmpty)
+    def path(from: String, to: String, seen: Set[String]): Option[Vector[Same]] =
+      if from == to then Some(Vector.empty) else sure.filter(s => s.a == from || s.b == from).flatMap { s =>
+        val next = if s.a == from then s.b else s.a
+        if seen(next) then None else path(next, to, seen + next).map(s +: _) }.minByOption(_.size)
+    met(r).toVector.map(_.toVector.sorted).sortBy(_.mkString(" ")).collect { case Vector(x, y) => path(x, y, Set(x)) }
+      .flatten.minByOption(_.size)
 
   /** for each name, the names that may be another word for it: of its dimension, and never met with it in one law, for
    * there they are two quantities. What has no dimension tells too little */
   def candidates(r: Rules): Vector[(String, Vector[String])] =
     val j = Joined(r)
-    val met = j.laws.flatMap(l => l.places.combinations(2).map(_.map(_._1).toSet)).toSet
+    val two = met(r)
     j.quantities.filterNot(_._2.isNone).map((x, d) => x -> j.quantities.collect {
-      case (y, `d`) if y != x && !met(Set(x, y)) && !starts(x, y) && !starts(y, x) => y }).filter(_._2.nonEmpty)
+      case (y, `d`) if y != x && !two(Set(x, y)) && !starts(x, y) && !starts(y, x) => y }).filter(_._2.nonEmpty)
 
   private def starts(change: String, of: String) = change == s"change_in_$of" || change == s"change_$of"
   /** known from the names, no model is asked */
