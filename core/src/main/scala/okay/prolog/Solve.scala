@@ -80,6 +80,29 @@ object Solve:
   private def walk(t: Term, values: Values): Term = t match
     case v: Term.Var => values.get(v) match { case Some(next) => walk(next, values); case None => v }
     case _ => t
+  /** what an expression of numbers comes to; `seen`: what a term in it stands for */
+  private[prolog] def value(e: Term, seen: Term => Term = identity): Either[String, Quantity] = seen(e) match
+    case Term.Num(q) => Right(q)
+    case Term.Struct("-", Vector(a)) => value(a, seen).map(q => Quantity(-q.value, q.dim))
+    case t @ Term.Struct(op, Vector(a, b)) => value(a, seen).flatMap(x => value(b, seen).flatMap(y => op match
+      case "+" if x.dim == y.dim => Right(Quantity(x.value + y.value, x.dim))
+      case "-" if x.dim == y.dim => Right(Quantity(x.value - y.value, x.dim))
+      case "*" => Right(Quantity(x.value * y.value, x.dim * y.dim))
+      case "/" if !y.value.isZero => Right(Quantity(x.value / y.value, x.dim / y.dim))
+      case "^" if y.dim.isNone && y.value.d == 1 && y.value.n.abs < 100 && !(x.value.isZero && y.value.signum < 0) =>
+        Right(Quantity(x.value.pow(y.value.n.toInt), x.dim.pow(y.value.n.toInt)))
+      case _ => Left(s"$t has no value")))
+    case other => Left(s"$other has no value")
+  private[prolog] val comparisons = Set("<", ">", "=<", ">=", "=:=")
+  private[prolog] def compared(op: String, a: Term, b: Term, seen: Term => Term = identity): Either[String, Boolean] =
+    for
+      x <- value(a, seen)
+      y <- value(b, seen)
+      _ <- Either.cond(x.dim == y.dim, (), s"${Term.show(x)} and ${Term.show(y)} cannot be compared")
+    yield
+      val c = (x.value - y.value).signum
+      op match { case "<" => c < 0; case ">" => c > 0; case "=<" => c <= 0; case ">=" => c >= 0; case _ => c == 0 }
+
   private def fill(t: Term, values: Values): Term = walk(t, values) match
     case Term.Struct(n, args) => Term.Struct(n, args.map(fill(_, values)))
     case other => other
@@ -172,18 +195,12 @@ object Solve:
           solve(also(g, Some(n.value.n.toInt)) :: rest, way)
         case Term.Struct("=", Vector(a, b)) => on(unify(a, b, way, goal.bits), rest)
         case Term.Struct("\\=", Vector(a, b)) => if unify(a, b, way, None).isEmpty then solve(rest, way) else none
-        case Term.Struct("is", Vector(x, e)) => value(e, way.values) match
+        case Term.Struct("is", Vector(x, e)) => value(e, fill(_, way.values)) match
           case Left(why) => open(why)
           case Right(q) => on(unify(x, Term.Num(q), way, None), rest)
-        case Term.Struct(op @ ("<" | ">" | "=<" | ">=" | "=:="), Vector(a, b)) =>
-          (for x <- value(a, way.values); y <- value(b, way.values)
-            _ <- Either.cond(x.dim == y.dim, (), s"${Term.show(x)} and ${Term.show(y)} cannot be compared")
-          yield (x.value - y.value).signum) match
-            case Left(why) => open(why)
-            case Right(c) =>
-              val holds = op match { case "<" => c < 0; case ">" => c > 0; case "=<" => c <= 0; case ">=" => c >= 0
-                case _ => c == 0 }
-              if holds then solve(rest, way) else none
+        case Term.Struct(op, Vector(a, b)) if comparisons(op) => compared(op, a, b, fill(_, way.values)) match
+          case Left(why) => open(why)
+          case Right(holds) => if holds then solve(rest, way) else none
         case Term.Struct("find", Vector(t, known, v)) =>
           sought(fill(t, way.values), fill(known, way.values)) match
             case Left(why) => open(why)
@@ -246,8 +263,8 @@ object Solve:
             case Some(d) => d.solver.answer(s.args.map(fill(_, way.values))) match
               case Left(why) => open(s"${s.name}: $why")
               case Right(found) => Choose.among[Solver.Found, Search](found.toList).flatMap(f =>
-                on(d.when.toList.map(Goal(_, goal.within, None)), unify(s, Term.Struct(s.name, f.args),
-                  way.using(d.from).assuming(Option.when(f.rounded)(
+                on(d.at(f.args, rules.constants).when.toList.map(Goal(_, goal.within, None)),
+                  unify(s, Term.Struct(s.name, f.args), way.using(d.from).assuming(Option.when(f.rounded)(
                   Assumption("rounded", s"${s.name}, its numbers to a few digits")).toVector), None), rest))
             case None =>
               val near = goal.bits.fold(rules.byKey.getOrElse(key, Vector.empty))(n =>
@@ -273,15 +290,3 @@ object Solve:
               case Some(w) => solve(rest, if trust == "exact" then w
                 else w.assuming(Vector(Assumption(trust, fill(asked, w.values).toString))))))))
 
-    private def value(e: Term, values: Values): Either[String, Quantity] = walk(e, values) match
-      case Term.Num(q) => Right(q)
-      case Term.Struct("-", Vector(a)) => value(a, values).map(q => Quantity(-q.value, q.dim))
-      case t @ Term.Struct(op, Vector(a, b)) => value(a, values).flatMap(x => value(b, values).flatMap(y => op match
-        case "+" if x.dim == y.dim => Right(Quantity(x.value + y.value, x.dim))
-        case "-" if x.dim == y.dim => Right(Quantity(x.value - y.value, x.dim))
-        case "*" => Right(Quantity(x.value * y.value, x.dim * y.dim))
-        case "/" if !y.value.isZero => Right(Quantity(x.value / y.value, x.dim / y.dim))
-        case "^" if y.dim.isNone && y.value.d == 1 && y.value.n.abs < 100 && !(x.value.isZero && y.value.signum < 0) =>
-          Right(Quantity(x.value.pow(y.value.n.toInt), x.dim.pow(y.value.n.toInt)))
-        case _ => Left(s"${fill(t, values)} has no value")))
-      case other => Left(s"$other has no value")

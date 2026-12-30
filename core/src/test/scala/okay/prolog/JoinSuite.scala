@@ -202,6 +202,43 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(Joined.ready(r), r)
   }
 
+  test("a condition that compares quantities is computed, not asked, and divides two laws at a border") {
+    val r = rules("""
+      :- effect(holds/1, said).
+      :- default(light = 300000000[m/s]).
+      :- solver(energy(energy:"J", mass:"kg", speed:"m/s"), formula("energy = 1/2 * mass * speed^2"))
+        when speed < 1/10 * light @ proved("slow", "A").
+      :- solver(energy_fast(energy:"J", mass:"kg", speed:"m/s", light:"m/s"),
+        formula("energy = mass * light^2 * (1 / sqrt(1 - speed^2 / light^2) - 1)"))
+        when (speed >= 1/10 * light, holds("no field")) @ proved("fast", "B").""")
+    assertEquals(rules(r.text), r)
+    val asked = scala.collection.mutable.Buffer.empty[String]
+    def at(speed: String, yes: Set[String] = Set("no field")) =
+      ask(r, s"find(energy, [mass = 2[kg], speed = $speed[m/s]], V)", yes = yes, asked = asked += _)
+    assertEquals((values(at("10")), asked.toVector), (Set("100[J]"), Vector.empty))
+    assertEquals(at("10").ways.head.because, Vector.empty)
+    assert(at("10").ways.head.steps.exists(_.contains("speed < ")), at("10").ways.head.steps.toString)
+    // 0.6 of light: the factor is 1.25
+    assertEquals((values(at("180000000")), asked.toVector), (Set("45000000000000000[J]"), Vector("no field")))
+    assertEquals(at("180000000", yes = Set.empty).verdict, Verdict.Unknown)
+    // the unknown speed is found first, then looked at
+    assertEquals(values(ask(r, "find(speed, [mass = 2[kg], energy = 100[J]], V)", yes = Set("no field"))
+      ).map(_.takeWhile(_ != '[')), Set("10"))
+    // the law called by itself keeps to it too
+    assertEquals(ask(r, "energy(V, 2[kg], 10[m/s])").ways.size, 1)
+  }
+
+  test("a comparison with what is not known is not a yes") {
+    val r = rules(""":- solver(energy(energy:"J", mass:"kg", speed:"m/s"), formula("energy = 1/2 * mass * speed^2"))
+      when speed < 1/10 * light.""")
+    for g <- Vector("find(energy, [mass = 2[kg], speed = 1[m/s]], V)", "energy(V, 2[kg], 1[m/s])") do
+      assertEquals(ask(r, g).verdict, Verdict.Unknown, g)
+    // a value taken only on a condition settles nothing by itself
+    val onTrust = r ++ rules(""":- effect(holds/1, said).
+      :- default(light = 300000000[m/s]) when holds("empty space").""")
+    assertEquals(ask(onTrust, "find(energy, [mass = 2[kg], speed = 1[m/s]], V)").verdict, Verdict.Unknown)
+  }
+
   test("made ready: laws no example proves, angles and changes get their conditions, in the program's own text") {
     val r = Joined.ready(b ++ rules("""
       :- solver(work(work:"J", force:"N", way:"m", angle:"1"),

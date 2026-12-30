@@ -80,6 +80,12 @@ object Formula:
 /** a law; `when`: the goal that must hold for it to be used, asked like any goal */
 final case class Declared(sign: Term, solver: Solver, from: Option[Source], when: Option[Term] = None):
   def term: Term = Declared.said(sign, when, from)
+  /** its condition with the law's own quantities, and `constants`, put in where it compares them */
+  def at(args: Vector[Term], constants: Map[String, Quantity]): Declared = solver match
+    case f: Formula if when.nonEmpty =>
+      val known = constants.map((n, q) => n -> Term.Num(q)) ++ f.places.map(_._1).zip(args)
+      copy(when = when.map(Declared.measured(_, known.get)))
+    case _ => this
 
 /** ONE QUANTITY UNDER TWO NAMES: `:- same(height, elevation) when Goal @ said("why")` */
 final case class Same(a: String, b: String, when: Option[Term], from: Option[Source]):
@@ -90,6 +96,18 @@ final case class Default(name: String, value: Quantity, when: Option[Term], from
   def term: Term = Declared.said(Term.of("default", Term.of("=", Term.atom(name), Term.Num(value))), when, from)
 
 object Declared:
+  /** A CONDITION THAT COMPARES QUANTITIES, `velocity < 1/10 * speed_of_light`: their names stand for the values there
+   * are. Any other goal is left as it is: a name in it is a name */
+  def measured(condition: Term, known: String => Option[Term]): Term =
+    def put(t: Term): Term = t match
+      case Term.Struct(n, Vector()) => known(n).getOrElse(t)
+      case Term.Struct(n, args) => Term.Struct(n, args.map(put))
+      case _ => t
+    condition match
+      case Term.Struct(op, Vector(a, b)) if Solve.comparisons(op) => Term.Struct(op, Vector(put(a), put(b)))
+      case Term.Struct(c @ ("," | ";" | "->" | "not" | "once" | "sure"), args) =>
+        Term.Struct(c, args.map(measured(_, known)))
+      case _ => condition
   def said(d: Term, when: Option[Term], from: Option[Source]): Term =
     val s = Term.of(":-", d)
     val c = when.fold(s)(Term.of("when", s, _))
@@ -115,6 +133,8 @@ object Declared:
 final case class Rules(clauses: Vector[Clause], handlers: Map[String, Vector[Clause]], effects: Map[Key, String],
     solvers: Map[Key, Declared], meanings: Meanings,
     same: Vector[Same] = Vector.empty, defaults: Vector[Default] = Vector.empty):
+  /** what has its value with no condition */
+  lazy val constants: Map[String, Quantity] = defaults.filter(_.when.isEmpty).map(d => d.name -> d.value).toMap
   lazy val joined: Joined = Joined(this)
   lazy val byArity: Map[Int, Vector[Clause]] = clauses.groupBy(_.key.arity)
   lazy val byKey: Map[Key, Vector[Clause]] = clauses.groupBy(_.key)

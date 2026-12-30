@@ -48,6 +48,9 @@ memo:llm(Q, A) :- (recall(told(Q, B)) -> A = B ; llm(Q, A), remember(told(Q, A))
 - **A new kind of solver** is a word in `Solver.kinds`: how its declaration is read, how it answers. `formula` is one.
 - **A condition**: `Sentence when Goal`, for a law, a name or a default; it is used only where the goal holds. The goal is
   asked like any other: clauses, a handler, a model, a memory or a person may answer it. Not known is not held.
+- **A condition that compares quantities**, `when speed < 1/10 * light`, is computed and nobody is asked: the names
+  stand for the law's own values, those found on the way, and the defaults that have no condition. False, the law is
+  not used; a value not known leaves it open, which is no yes. This is how two laws divide a border between them.
 - `:- same(height, elevation) when Goal @ said("why")`: one quantity under two names.
 - `:- default(angle = 0) when Goal`: the value of a quantity nobody gives.
 - **`find(Target, [force = 100[N], …], Value)`**: the laws joined by the quantities they share; nobody writes the plan.
@@ -328,7 +331,7 @@ chapters, each joined and examined; the 27 questions of sets 1, 2, 3 and the Rus
 | new readings, each with something lost: a law, or the names of the other chapter | 1, 7, 8 | 0, 5, 5 | 26, 15, 14 |
 | kinds joined by their names, equalities asked about one by one: three readings | 15, 15, 16 | 11, 12, 9 | 1, 0, 2 |
 | the same three, a law's condition asked with the law | 23, 21, 23 | 3, 6, 2 | 1, 0, 2 |
-| the first two, a change being the quantity only where that is zero at the beginning | 24, 20 | 2, 7 | 1, 0 |
+| the same, a change being the quantity only where that is zero at the beginning | 24, 20, 22 | 2, 7, 3 | 1, 0, 2 |
 
 No answer was wrong, and no question neither chapter answers was answered. These sets were looked at while the program
 was changed, so they flatter it. Set 4 (12 questions, 8 needing both) was written before the last change: the reading

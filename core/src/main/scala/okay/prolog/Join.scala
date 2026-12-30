@@ -51,6 +51,20 @@ final class Joined(val rules: Rules):
     def together(all: Iterable[((String, Dim), Quantity)]): Option[Map[(String, Dim), Quantity]] =
       all.foldLeft(Option(told)) { case (m, (k, q)) =>
         m.filter(_.get(k).forall(Joined.near(_, q))).map(_.updated(k, q)) }
+    /** A CONDITION THAT ONLY COMPARES is settled by the values there are, and nobody is asked: None, it is false; else
+     * what is left to ask, and what was compared. A quantity not known there leaves the condition open: no yes */
+    def fit(when: Option[Term], at: Map[(String, Dim), Quantity]): Option[(Vector[Term], Vector[String])] =
+      val values = rules.constants ++ at.map { case ((n, _), q) => n -> q }
+      def parts(t: Term): Vector[Term] = t match
+        case Term.Struct(",", Vector(a, b)) => parts(a) ++ parts(b)
+        case _ => Vector(t)
+      val judged = when.toVector.flatMap(parts).map { p =>
+        val put = Declared.measured(p, values.get(_).map(Term.Num(_)))
+        put match
+          case Term.Struct(op, Vector(a, b)) if Solve.comparisons(op) => (put, Solve.compared(op, a, b).toOption, p)
+          case _ => (put, None, p) }
+      Option.when(!judged.exists(_._2.contains(false)))(
+        (judged.collect { case (put, None, _) => put }, judged.collect { case (put, Some(_), p) => s"$p: $put" }))
     /** a value found again by another way is kept only if it is another value */
     def add(have: Have, at: (String, Dim), f: Found): Have =
       val old = have.getOrElse(at, Vector.empty)
@@ -59,6 +73,21 @@ final class Joined(val rules: Rules):
       else have.updated(at, old :+ f)
     // the one asked may be known only under another name
     def spoken(q: (String, Dim)) = quantities.contains(q) || (q._1 == target && !quantities.exists(_._1 == target))
+    /** what a law gave for its place `i`, of the values `by`; none where they contradict, or its condition is false */
+    def given_(l: Law, i: Int, s: Solver.Found, by: Vector[Found], taken: Set[Set[String]]) = s.args(i) match
+      case Term.Num(q) =>
+        val all = l.places.zip(s.args).collect { case (p, Term.Num(v)) => p -> v }
+        for
+          at <- together(by.flatMap(_.at) :+ (l.places(i) -> q))
+          (when, compared) <- fit(l.by.when, at ++ all)
+          // refused in one of its parts, a condition is refused
+          if !when.exists(denied)
+        yield l.places(i) -> Found(q,
+          ((by.flatMap(_.steps) :+ s"${l.places(i)._1} = ${Term.show(q)} by ${l.name}") ++ compared).distinct,
+          (by.flatMap(_.sources) ++ l.by.from ++
+            Option.when(s.rounded)(Source("rounded", s"${l.name}, its numbers to a few digits"))).distinct,
+          (by.flatMap(_.when) ++ when).distinct, at, taken)
+      case _ => None
     def round(have: Have): Have =
       val renamed = names.flatMap(s => Vector((s.a, s.b), (s.b, s.a)).flatMap((x, y) =>
         have.toVector.filter((q, _) => q._1 == x && spoken((y, q._2))).flatMap { case ((_, d), fs) =>
@@ -74,13 +103,8 @@ final class Joined(val rules: Rules):
           val args = l.places.map(p => w.get(p).fold(Term.Var("X", 0))(f => Term.Num(f.value)))
           val by = w.values.toVector
           val taken = by.flatMap(_.taken).toSet
-          if !sound(taken) then Vector.empty else l.solver.answer(args).toOption.toVector.flatten.flatMap(s => s.args(i) match
-            case Term.Num(q) => together(by.flatMap(_.at) :+ (l.places(i) -> q)).map(at => l.places(i) -> Found(q,
-              (by.flatMap(_.steps) :+ s"${l.places(i)._1} = ${Term.show(q)} by ${l.name}").distinct,
-              (by.flatMap(_.sources) ++ l.by.from ++
-                Option.when(s.rounded)(Source("rounded", s"${l.name}, its numbers to a few digits"))).distinct,
-              (by.flatMap(_.when) ++ l.by.when).distinct, at, taken))
-            case _ => None) }
+          if !sound(taken) then Vector.empty
+          else l.solver.answer(args).toOption.toVector.flatten.flatMap(given_(l, i, _, by, taken)) }
       })
       (renamed ++ solved).foldLeft(have) { case (h, (at, f)) => add(h, at, f) }
     def go(have: Have, left: Int): Have =
