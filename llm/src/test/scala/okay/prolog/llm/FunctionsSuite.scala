@@ -286,3 +286,22 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(read("It has 6 m/s at first and 6 m/s at the end.", "?").size, 2)
     assertEquals(asked, 3)
   }
+
+  test("a number the question tells and the reading leaves out is asked for, once") {
+    val first = "{\"known\":[{\"name\":\"spring_constant\",\"value\":\"200 N/m\"}],\"target\":\"power\"}"
+    val whole = first.replace("}],", "},{\"name\":\"way\",\"value\":\"0.1 m\"}],")
+    var asked = Vector.empty[String]
+    def read(question: String, second: String) = { asked = Vector.empty; run(Llm.fake[Llm, Pure, Exam.Reading](t =>
+      val s = t.toString
+      asked = asked :+ s
+      if s.contains("It leaves out") then second else first)(
+      Exam.read[Llm](Vector("spring_constant", "way", "power"), question))).known.keySet }
+    val spring = "A spring of 200 N/m is compressed by 0.1 m. What power is that?"
+    assertEquals(read(spring, whole), Set("spring_constant", "way"))
+    assert(asked.size == 2 && asked(1).contains("the number 0.1."), asked.toString)
+    // a second reading that loses what was right is not taken; nothing left out, nothing asked again
+    assertEquals(read(spring, whole.replace("200 N/m", "3 N/m")), Set("spring_constant"))
+    assertEquals((read("A spring of 200 N/m?", whole), asked.size), (Set("spring_constant"), 1))
+    assertEquals(Exam.left("A mass of 9.11*10^-31 kg", okay.effects.json.Json.fromText(
+      "{\"known\":[{\"name\":\"mass\",\"value\":\"9.11e-31 kg\"}]}")), Vector.empty)
+  }

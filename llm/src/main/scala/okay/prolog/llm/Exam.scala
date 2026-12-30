@@ -6,6 +6,7 @@ import okay.llm.Llm
 import okay.prolog.*
 import okay.scala3.*
 import okay.scala3.std.State
+import scala.util.chaining.scalaUtilChainingOps
 
 /** TWO BOOKS JOINED AND EXAMINED: the names of one put to those of the other, and questions run on each book and on
  * both */
@@ -116,8 +117,15 @@ object Exam:
       "\"required\":[\"name\",\"value\"]," +
       s"\"additionalProperties\":false}},\"target\":{\"enum\":[$quoted]}},\"required\":[\"known\",\"target\"]," +
       "\"additionalProperties\":false}"
-    Llm.complete[R](Reader.held(Reader.say(asked(names, question), 400), "reading", schema)).map { f =>
-      val j = Json.fromText(f.reply.content)
+    def ask(more: String) = Llm.complete[R](Reader.held(Reader.say(asked(names, question) + more, 400), "reading",
+      schema)).map(f => Json.fromText(f.reply.content))
+    // a value the question tells and the reading leaves out is asked for, once, by its number
+    ask("").flatMap { j =>
+      val out = left(question, j)
+      if out.isEmpty then pure[Json, R](j) else ask(s"\n\nA first reading was ${j.render}\nIt leaves out what the " +
+        s"question tells with the number ${out.mkString(" and the number ")}. Read again: keep what is right, and put " +
+        "that too under its name, or under `none` if it is of no name.").map(k =>
+          if left(question, k).size < out.size && told(j).subsetOf(told(k)) then k else j) }.map { j =>
       val target = j("target").string
       // the asked quantity at another moment is not the asked one
       val told = j("known").list.toVector.filter(k => !Set("none", target)(k("name").string))
@@ -128,6 +136,14 @@ object Exam:
         // one number of the question is not both the first and the last value, unless it does not change
         twice(r.known, told, question).foldLeft(pure[Reading, R](r))((acc, x) =>
           acc.flatMap(r => moment(r, x, question))) }
+  private def told(j: Json): Set[(String, String)] =
+    j("known").list.map(k => k("name").string -> k("value").string).filter(_._1 != "none").toSet
+  /** the numbers of a question that no value of a reading has; of `9.11*10^-31` the first part tells it */
+  def left(question: String, reading: Json): Vector[String] =
+    def numbers(s: String) = power.replaceAllIn(s, "").pipe(number.findAllIn(_).toVector.map(_.replace(',', '.')))
+    val put = reading("known").list.flatMap(k => numbers(k("value").string)).toSet
+    numbers(question).distinct.filterNot(put)
+  private val power = "\\s*[*·×]\\s*10\\s*\\^\\s*\\(?-?[0-9]+\\)?".r
   private val initial = "initial_"
   /** the quantities whose first and last value are one number that the question tells once */
   def twice(known: Map[String, Quantity], told: Map[String, String], question: String): Vector[String] =
@@ -205,12 +221,14 @@ object Exam:
     val begins = names.filter(_.startsWith("initial_")).filter(n => names.contains(n.stripPrefix("initial_")))
       .map(n => s"`$n` is the ${n.stripPrefix("initial_").replace('_', ' ')} something has when what is told begins, " +
         s"before it changes; `${n.stripPrefix("initial_")}` is the one it has after, or where nothing changes it.\n")
+    val changes = names.find(_.startsWith("change_in_")).fold("")(n => s"A change, as `$n`, is what there is at the " +
+      "end less what there was at first: what is lost, `loses 5 J`, is a change of -5 J.\n")
     "Read the question: the values it gives and the one it asks for. Do not solve it, and do not add " +
       "values it does not say. It may ask in everyday words: how heavy is a mass, how fast a velocity, how far a " +
       "distance or a displacement, how long a time or a length; `0.5c`, half the speed of light, is a velocity; what " +
       "stops or is at rest has then a velocity of 0 m/s. " +
       "`none` is for what is not among the names.\n" +
-      begins.mkString +
+      begins.mkString + changes +
       s"The names: ${names.mkString(", ")}\n" +
       "Reply as {\"known\":[{\"name\":\"…\",\"value\":\"5 kg\"}],\"target\":\"…\"}\n\n" +
       s"The question: $question"
