@@ -125,6 +125,8 @@ final class Joined(val rules: Rules):
           at <- together(by.flatMap(_.at) ++ all)
           (asked, compared) <- fit(l.by.when, at ++ all)
           when = asked ++ moments.get(l.name).map(_._1) ++ later(l.places(i)._1)
+          // nor is a quantity found again from what was found by it
+          if !by.exists(_.at.contains(l.places(i)))
           if !mixed(by, l) && !(q.value.signum < 0 && Joined.positive(l.places(i)._1))
           // refused in one of its parts, a condition is refused
           if !when.exists(denied)
@@ -164,7 +166,9 @@ final class Joined(val rules: Rules):
         case a: Asked =>
           val out = l.places.indices.filter(i => !a.needs(l.places(i)._1) && !told.contains(l.places(i))).toVector
           Vector(out).filter(_.nonEmpty)
-        case _ => l.places.indices.map(Vector(_)).toVector
+        // the speed of light is not worked out from a clock that runs slow: a constant is what it is, unless asked
+        case _ => l.places.indices.filter(i => l.places(i)._1 == target || !rules.constants.contains(l.places(i)._1))
+          .map(Vector(_)).toVector
       val solved = held.flatMap(l => lacks(l).flatMap { out =>
         val others = l.places.indices.filterNot(out.contains).map(l.places)
         val ways = others.foldLeft(Vector(Map.empty[(String, Dim), Found]))((ws, p) =>

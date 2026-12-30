@@ -539,3 +539,14 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(values(ask(r, q, asked = which += _)), Set.empty)
     assert(which.exists(_.contains("the kinetic energy is zero at the beginning")), which.toString)
   }
+
+  test("a constant is not worked out, nor a quantity from what was found by it") {
+    val r = Joined.ready(Constants.si ++ rules(":- solver(g(gain:\"1\", velocity:\"m/s\", speed_of_light:\"m/s\"), " +
+      "formula(\"gain = 1 / sqrt(1 - velocity^2 / speed_of_light^2)\")) @ proved(\"g\", \"B\"). " +
+      ":- solver(v(velocity:\"m/s\", acceleration:\"m/s^2\", time:\"s\"), " +
+      "formula(\"velocity = acceleration * time\")) @ proved(\"v\", \"B\"). :- solver(p(way:\"m\", velocity:\"m/s\", time:\"s\"), " +
+      "formula(\"way = velocity * time / 2\")) @ proved(\"p\", \"B\")."))
+    val a = ask(r, "find(way, [acceleration = 2[m/s^2], time = 5[s]], V)")
+    assertEquals(values(a), Set("25[m]"))
+    assert(!a.ways.exists(_.steps.exists(s => s.contains("gain") || s.contains("speed_of_light ="))), a.toString)
+  }

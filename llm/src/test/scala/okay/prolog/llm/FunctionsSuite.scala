@@ -158,6 +158,18 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(words("Сани едут 4 м/с, это 14.4 км/ч."), None)
   }
 
+  test("a number is written for a person: six digits, a power of ten") {
+    def of(s: String) = Functions.written(Parse.term(s).toOption.collect { case Term.Num(q) => q }.get)
+    assertEquals(of("4[m/s]"), "4 m/s")
+    assertEquals(of("299792458[m/s]"), "299792458 m/s")
+    assertEquals(of("0.000000000000000000375490053645[J]"), "3.7549*10^-19 J")
+    assertEquals(of("44937758936840880[J]"), "4.49378*10^16 J")
+    assertEquals(of("-1234567.891234[J]"), "-1234570 J")
+    assertEquals(Functions.step("x = 100000000000/3000000001[m] by y"), "x = 33.3333[m] by y")
+    assertEquals(Functions.step("velocity < 1 / 10 * c: 4[m/s] < 1 / 10 * 299792458[m/s]"),
+      "velocity < 1 / 10 * c: 4[m/s] < 1 / 10 * 299792458[m/s]")
+  }
+
   test("a change with a minus is said as the loss it is") {
     def told(name: String, v: String) = Told(Exam.Reading(name, Map.empty), Answers(Vector(Answer(
       Map("Value" -> Parse.term(v).fold(w => fail(w), identity)), Vector.empty, Vector.empty)), Vector.empty))

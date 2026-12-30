@@ -84,7 +84,7 @@ final case class Spoken(text: String, log: Vector[String], own: Boolean)
 final case class Told(reading: Exam.Reading, answers: Answers):
   val name: String = reading.target.replace('_', ' ')
   val values: Vector[String] =
-    answers.ways.map(_.values("Value")).collect { case Term.Num(q) => Functions.shown(q) }.distinct
+    answers.ways.map(_.values("Value")).collect { case Term.Num(q) => Functions.written(q) }.distinct
   /** why no more is told */
   def open: Vector[String] = answers.open ++ reading.unread.map(u => s"$u, which could not be read")
   /** "how much does it lose": a change with a minus, said as the loss it is */
@@ -104,7 +104,7 @@ final case class Told(reading: Exam.Reading, answers: Answers):
   /** WHY, for a person: of each value its steps, what was taken to be so, and the book's words */
   def why(titles: Told.Titles = Told.english): String = answers.ways.map { w =>
     val value = w.values.get("Value").collect { case Term.Num(q) if values.size > 1 =>
-      s"**$name = ${Functions.shown(q)}**\n\n" }.getOrElse("")
+      s"**$name = ${Functions.written(q)}**\n\n" }.getOrElse("")
     def list(title: String, all: Vector[String]) =
       if all.isEmpty then "" else s"$title\n${all.map("- " + _).mkString("\n")}\n\n"
     // that a law holds here is said by the law's own words below; other conditions are said as they are
@@ -113,7 +113,7 @@ final case class Told(reading: Exam.Reading, answers: Answers):
     val rounded = w.because.filter(_.kind == "rounded").map(_.what)
     val book = w.quotes.filter(q => q.kind == "stated" || q.kind == "proved")
       .map(q => s"“${q.quote}”${if q.book.isEmpty then "" else s" (${q.book})"}")
-    value + list(titles.steps, w.steps.map(Told.plain)) + list(titles.taken, taken ++ rounded ++
+    value + list(titles.steps, w.steps.map(s => Told.plain(Functions.step(s)))) + list(titles.taken, taken ++ rounded ++
       Option.when(laws.nonEmpty)(titles.laws)) + list(titles.book, book.distinct)
   }.mkString.trim
 
@@ -203,13 +203,35 @@ object Functions:
   /** what a model is told of an answer: what it is, what it rests on, and that an unknown is not a no */
   def said(goal: Term, a: Answers): String =
     def way(w: Answer) = (if w.values.isEmpty then "yes" else w.values.map((n, v) =>
-      s"${n.toLowerCase} = ${v match { case Term.Num(q) => shown(q); case t => t.toString }}").mkString(", ")) +
+      s"${n.toLowerCase} = ${v match { case Term.Num(q) => written(q); case t => t.toString }}").mkString(", ")) +
       (if w.because.isEmpty then "" else s" (${w.because.map(b => s"${b.kind}: ${b.what}").mkString("; ")})")
     a.verdict match
       case Verdict.No => s"no: $goal does not hold"
       case Verdict.Unknown => s"not known: ${a.open.mkString("; ")}"
       case _ => a.ways.take(20).map(way).mkString("\n")
+  /** exact, as the language has it */
   private[llm] def shown(q: okay.calc.Quantity) = Term.show(q).replace("[", " ").replace("]", "")
+  /** for a person: a number that is short stays as it is, another is told to six digits, a very great or small one
+   * with a power of ten */
+  private[llm] def written(q: okay.calc.Quantity): String =
+    val exact = shown(q)
+    val number = exact.takeWhile(_ != ' ')
+    if number.count(_.isDigit) <= 9 && !number.contains('/') then exact else digits(q) + exact.drop(number.length)
+  private def digits(q: okay.calc.Quantity): String =
+    val r = java.math.BigDecimal(q.value.n.bigInteger)
+      .divide(java.math.BigDecimal(q.value.d.bigInteger), java.math.MathContext(6)).stripTrailingZeros
+    val power = r.precision - r.scale - 1
+    if r.signum == 0 || (power >= -4 && power < 9) then r.toPlainString
+    else s"${r.movePointLeft(power).stripTrailingZeros.toPlainString}*10^$power"
+  private val long = "(-?[0-9]+(?:\\.[0-9]+)?(?:/[0-9]+)?)\\[".r
+  /** a step of the program with its numbers written so */
+  private[llm] def step(s: String): String = long.replaceAllIn(s, m =>
+    val number = m.group(1)
+    java.util.regex.Matcher.quoteReplacement(
+      (if number.count(_.isDigit) <= 9 && !number.contains('/') then number else
+        val Array(n, d) = (number + "/1").split("/").take(2)
+        digits(okay.calc.Quantity.parse(n).map(x => x.copy(value = x.value / okay.calc.Rational.parse(d).get)).get)) +
+        "["))
 
   private val rule = "Answer by the functions, which hold what a book says. Never compute or recall yourself: " +
     "call a function, then say its answer in one short sentence, with the unit. If the functions say no or " +
