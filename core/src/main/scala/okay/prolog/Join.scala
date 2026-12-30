@@ -82,8 +82,8 @@ final class Joined(val rules: Rules):
         // where two laws agree the simpler one is told, and where they part by little the one that always holds
         // but first of all what the laws alone give, nothing taken for another
         case Some(o) => if trust(f) < trust(o) then instead(o) else have
-        case None => old.find(o => o.narrow != f.narrow && Joined.near(o.value, f.value, "0.01")) match
-          case Some(o) => if o.narrow then instead(o) else have
+        case None => old.find(o => (o.narrow || f.narrow) && Joined.near(o.value, f.value, "0.01")) match
+          case Some(o) => if o.narrow && !f.narrow then instead(o) else have
           case None => more(have, at, f, old)
     def trust(f: Found) = (f.taken.size, if f.narrow then 0 else 1, f.when.size)
     def more(have: Have, at: (String, Dim), f: Found, old: Vector[Found]): Have =
@@ -199,8 +199,12 @@ final class Joined(val rules: Rules):
       val used = f.steps.flatMap(_.split(" by ").lift(1)).toSet
       held.forall(l => !used(l.name) || Compare.split(l.by.when)._1.isEmpty ||
         laws.exists(o => o.name == l.name && fit(o.by.when, f.at).nonEmpty))
-    Joined.Ways(all.toVector.filter(_._1._1 == target).flatMap(_._2).filter(f => law(f) && begins(f) && within(f))
-      .sortBy(_.steps.size), whole,
+    val good = all.toVector.filter(_._1._1 == target).flatMap(_._2).filter(f => law(f) && begins(f) && within(f))
+    /** THE LAWS' OWN NAMES GO FIRST: a quantity taken on trust for another is a guess made where the laws lack one.
+     * Where they lack none, the guess is no second opinion. If what the laws stand on is refused, it is heard again */
+    val guesses = names.filter(_.when.nonEmpty).map(s => Set(s.a, s.b)).toSet
+    val own = good.filter(f => (f.taken & guesses).isEmpty)
+    Joined.Ways((if own.isEmpty then good else own).sortBy(_.steps.size), whole,
       wants.distinct,
       open.distinct)
 
@@ -250,7 +254,7 @@ object Joined:
       case f: Formula => f.places.collect { case (n, d) if d.isNone &&
         s"(cos|sin)\\($n\\)".r.findFirstIn(s"${f.left} ${f.right}").nonEmpty => n }
       case _ => Vector.empty).distinct.filterNot(n => r.defaults.exists(_.name == n))
-    val whole = beginnings(narrowed(r.copy(solvers = laws)))
+    val whole = beginnings(followed(narrowed(r.copy(solvers = laws))))
     val stays = steady(whole)
     // nor is a whole with such a part ever nothing, or some other part alone; and what there was at first is told by
     // nothing but its own name
@@ -394,11 +398,48 @@ object Joined:
     r.copy(solvers = r.solvers.map((k, d) => k -> (d.solver match
       case f: Formula if Compare.split(d.when)._1.isEmpty =>
         // a law that itself counts with the speed of light does not end far below it, whatever another reading says
-        def counts(c: Term) = f.places.exists((n, _) => Compare.border(c)(n))
+        def counts(c: Term) = f.places.exists((n, _) => Compare.border(c)(n)) || exact(r, f, c)
         limited.flatMap((g, cs) => one(f, g).map(calls => cs.map(renamed(_, calls)).filterNot(counts))
           .filter(_.nonEmpty)).headOption
           .fold(d)(cs => d.copy(when = Compare.all(cs ++ Compare.split(d.when)._2)))
       case _ => d)))
+  /** a law of quantities that know the border themselves: `momentum = mass * gamma * velocity` holds beyond it, as the
+   * factor is told by the velocity and the speed of light */
+  private def exact(r: Rules, f: Formula, c: Term): Boolean =
+    val both = Compare.border(c) ++ Compare.spoken(c)
+    val told = r.solvers.values.toVector.collect { case Declared(_, Formula(_, Expr.Var(x), right), _, _) =>
+      x -> right.vars.toSet }
+    def knows(x: String, seen: Set[String]): Boolean = !both(x) && !seen(x) &&
+      told.exists((y, by) => y == x && !by(x) && (both.subsetOf(by) || by.exists(knows(_, seen + x))))
+    (f.left match
+      case Expr.Var(_) => f.right.vars.toSet
+      case _ => f.places.map(_._1).toSet).exists(knows(_, Set.empty))
+  /** WHAT FOLLOWS FROM A LAW THAT ENDS SOMEWHERE ENDS THERE TOO: `wavelength = h / (mass * velocity)` is
+   * `wavelength = h / momentum` with the momentum of low speeds put in, whether or not its book says so */
+  private def followed(r: Rules): Rules =
+    val laws = r.solvers.toVector.sortBy(_._1.toString).collect { case (_, d @ Declared(_, f: Formula, _, _)) => d -> f }
+    val ended = laws.map((d, f) => f -> Compare.split(d.when)._1).filter(_._2.nonEmpty)
+    def names(f: Formula) = f.places.map(_._1).toSet
+    /** the last place of `f`, `x`, by the values of the others */
+    def value(f: Formula, x: String, at: Map[String, Quantity]): Option[Quantity] =
+      f.answer(f.places.map((n, _) => if n == x then Term.Var("X", 0) else Term.Num(at(n)))).toOption
+        .flatMap(_.headOption).map(_.args(f.places.indexWhere(_._1 == x))).collect { case Term.Num(q) => q }
+    def follows(f: Formula, from: Formula, by: Formula): Boolean =
+      (names(from) & names(by)).exists { mid =>
+        val all = (names(from) ++ names(by)) - mid
+        !names(f)(mid) && all == names(f) && (names(by) - mid).exists(x => !names(from)(x) &&
+          Vector(3, 5).forall { k =>
+            val at = f.places.filter(_._1 != x).zipWithIndex.map { case ((n, d), i) =>
+              n -> Quantity(Rational(BigInt(k + 2 * i), BigInt(7)), d) }.toMap
+            (for m <- value(from, mid, at); a <- value(by, x, at.updated(mid, m)); b <- value(f, x, at)
+              yield near(a, b)).contains(true) }) }
+    val next = r.copy(solvers = r.solvers.map((k, d) => k -> (d.solver match
+      case f: Formula if Compare.split(d.when)._1.isEmpty =>
+        ended.collectFirst { case (from, cs) if cs.forall(c => Compare.spoken(c).exists(names(f)) &&
+          !Compare.border(c).exists(names(f)) && !exact(r, f, c)) && laws.exists((_, by) => by.places.size > 1 && follows(f, from, by)) =>
+            d.copy(when = Compare.all(cs ++ Compare.split(d.when)._2)) }.getOrElse(d)
+      case _ => d)))
+    if next == r then r else followed(next)
   private def renamed(t: Term, calls: Map[String, String]): Term = t match
     case Term.Struct(n, Vector()) => Term.atom(calls.getOrElse(n, n))
     case Term.Struct(n, args) => Term.Struct(n, args.map(renamed(_, calls)))

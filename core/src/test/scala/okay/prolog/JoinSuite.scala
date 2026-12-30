@@ -53,8 +53,8 @@ class JoinSuite extends munit.FunSuite:
 
   private val lossy = a ++ b ++ same ++ rules("""
     :- effect(holds/1, said).
-    :- solver(loss(loss:"J", energy:"J"), formula("loss = -1 * energy")) @ proved("l", "C").
-    :- same(loss, work) when holds("all is lost").""")
+    :- solver(loss(loss:"J", energy:"J"), formula("loss = -1 * energy")) when holds("all is lost") @ proved("l", "C").
+    :- same(loss, work).""")
   test("a condition is a goal: granted, denied or not known, it decides what is used, and is asked once") {
     val goal = s"find(energy, [$push], V)"
     val count = scala.collection.mutable.Buffer.empty[String]
@@ -549,4 +549,46 @@ class JoinSuite extends munit.FunSuite:
     val a = ask(r, "find(way, [acceleration = 2[m/s^2], time = 5[s]], V)")
     assertEquals(values(a), Set("25[m]"))
     assert(!a.ways.exists(_.steps.exists(s => s.contains("gain") || s.contains("speed_of_light ="))), a.toString)
+  }
+
+  test("what follows from a law that ends somewhere ends there too; two ways that nearly agree there are one") {
+    val waves = """
+      :- solver(broglie(wavelength:"m", planck_constant:"J*s", momentum:"kg*m/s"),
+        formula("wavelength = planck_constant / momentum")) @ proved("p", "Q").
+      :- solver(broglie_v(wavelength:"m", planck_constant:"J*s", mass:"kg", velocity:"m/s"),
+        formula("wavelength = planck_constant / (mass * velocity)")) @ proved("mv", "Q")."""
+    val r = Joined.ready(Constants.si ++ rules(waves + """
+      :- solver(factor(factor:"1", velocity:"m/s", speed_of_light:"m/s"),
+        formula("factor = 1 / sqrt(1 - velocity^2 / speed_of_light^2)")) @ proved("f", "R").
+      :- solver(heavy(relativistic_mass:"kg", mass:"kg", factor:"1"),
+        formula("relativistic_mass = mass * factor")) @ proved("M", "R").
+      :- solver(moving(momentum:"kg*m/s", relativistic_mass:"kg", velocity:"m/s"),
+        formula("momentum = relativistic_mass * velocity")) @ proved("Mv", "R").
+      :- solver(moving_2(momentum:"kg*m/s", mass:"kg", factor:"1", velocity:"m/s"),
+        formula("momentum = mass * factor * velocity")) @ proved("mfv", "R").
+      :- solver(old(momentum:"kg*m/s", mass:"kg", velocity:"m/s"), formula("momentum = mass * velocity"))
+        when velocity < 1/10 * speed_of_light @ proved("mv", "N").
+      :- solver(exact(momentum:"kg*m/s", mass:"kg", velocity:"m/s", speed_of_light:"m/s"),
+        formula("momentum = mass * velocity / sqrt(1 - velocity^2 / speed_of_light^2)")) @ proved("g", "R")."""))
+    // the wave of a momentum has no border: it holds for light too
+    val ends = r.solvers.collect { case (k, d) if d.when.exists(_.toString.contains("<")) => k.name }.toSet
+    assertEquals(ends, Set("old", "broglie_v"))
+    def of(goal: String, v: String) = values(ask(r, s"find($goal, [mass = 1[kg], velocity = $v[m/s]], V)"))
+    // at 0.6 of light: 1.25 of the old momentum, and no other by way of the wavelength
+    assertEquals(of("momentum", "179875474.8"), Set("224844343.5[m*kg*s^-1]"))
+    assertEquals(of("momentum", "1000000").size, 1)
+    assertEquals(of("wavelength", "1000000").size, 1)
+  }
+
+  test("a quantity taken for another on trust is no second opinion where the laws need none") {
+    val r = rules("""
+      :- effect(holds/1, said).
+      :- solver(photo(energy_of_photon:"J", work_function:"J", kinetic_energy:"J"),
+        formula("energy_of_photon = work_function + kinetic_energy")) when holds("light") @ proved("e", "Q").
+      :- solver(done(work:"J", kinetic_energy:"J"), formula("work = kinetic_energy")) @ proved("w", "N").
+      :- same(work, work_function) when holds("one work").""")
+    val goal = "find(kinetic_energy, [energy_of_photon = 4[J], work_function = 3[J]], V)"
+    assertEquals(values(ask(r, goal, yes = Set("light", "one work"))), Set("1[J]"))
+    // refused, the law leaves the place to the other way
+    assertEquals(values(ask(r, goal, yes = Set("one work"), no = Set("light"))), Set("3[J]"))
   }

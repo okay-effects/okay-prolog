@@ -230,6 +230,12 @@ How it chooses among the ways (`Join`), each rule here after an answer it had sp
 - a whole is no kind of its part (total energy is no kinetic energy), and a renaming taken on trust answers nothing;
 - mass and time are not negative; the origin of a position is a choice, said as one;
 - of two ways to different values, the one that stands on less stays; where neither does, both are shown.
+- where the laws give the value by their own names, a quantity taken on trust for another (`work` for `work_function`)
+  gives no second one. If what the laws stand on is refused, that way is heard again;
+- what follows from a law that ends somewhere ends there too: `wavelength = h / (mass * velocity)` is the wave of the
+  momentum of low speeds. A law of a quantity told by the velocity and the speed of light, as `mass * gamma * velocity`,
+  takes no such border;
+- two values less than one part in a hundred apart, one of them by a law of low speeds, are one value.
 
 What the model says: `same` with no condition (both names must choose each other), or `when holds("…")` (one side is
 enough). `holds/1` is an effect, its answers only `said`; a reply that cannot be read is not known, and so not used.
