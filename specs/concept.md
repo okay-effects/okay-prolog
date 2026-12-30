@@ -387,15 +387,17 @@ Of the other two, r4 and r5, the questions the books answer, each set written be
 | questions-7 | 19 | 17 / 1 / 1 | 17 / 1 / 1 | a first velocity was read as the last one: −16 m |
 | questions-8 | 20 | 18 / 1 / 1 | 18 / 1 / 1 | the change −750 J where the loss, 750 J, was the key |
 | questions-9 | 19 | 18 / 0 / 1 | 19 / 0 / 0 | a loss of 400 J given as a gain, by "the work is the energy" |
-| questions-10 | 20 | 20 / 0 / 0 | 20 / 0 / 0 | |
+| questions-10 | 20 | 20 / 0 / 0 | 20 / 0 / 0 | the speed of light worked out from a law, seen in the gateway and by no exam |
+| questions-11 | 17 | 17 / 0 / 0 | not asked | |
 
-The 12 questions of these sets that no book answers were left unanswered every time. So the last set shows no error in
-20 questions of the kinds seen before, in new words; it does not show how often new kinds fail, and each set before it
-did find a fault.
+The 14 questions of these sets that no book answers were left unanswered every time. So the last two sets show no error
+in 37 questions of the kinds seen before, in new words; they do not show how often new kinds fail, and each set before
+them did find a fault.
 
-With the program of questions-10 the older sets were asked again (they were all looked at while mending, so they
-flatter it). Reading r4: sets 5, 6, 7 and 9 right in 66 of 67, 1 none; set 8 in 19 of 20; sets 1–4 and the Russian one
-right in 45 of 53, 5 several with the right one among them, 2 none, 1 marked wrong. r5 leaves 6 without an answer in sets
+With the program of questions-11 the older sets were asked again (they were all looked at while mending, so they
+flatter it). Reading r4: sets 5, 6, 7 and 9 right in 64 of 67, 3 none; set 8 in 19 of 20; sets 1–4 and the Russian one
+right in 46 of 53, 4 several with the right one among them, 2 none, 1 marked wrong. With the program before, r4 had 1
+none in sets 5–7 and r5 left 6 without an answer in sets
 5–7, most of them the relativistic kinetic energy, so r4 is the one installed.
 
 - **Marked wrong and not a wrong number**: "how much does it lose" −750 J (set 8), "how strong is the force" that stops a
@@ -406,4 +408,8 @@ right in 45 of 53, 5 several with the right one among them, 2 none, 1 marked wro
   was found only by reading the reasons of a similar question.
 - **On the first two chapters it is no better than before**: of the 27 questions of sets 1–3 and the Russian one that need
   both, 22 right, 3 several, 1 none, 1 marked wrong (the reading before: 24, 2, 1, 0).
+- **What only a person's look showed**: asked through the gateway, a way of 55 m was told as a fraction of hundreds of
+  digits. The exam compares values, and this one was right. Behind it was a chain that found the speed of light from the
+  Lorentz factor and the velocity again from both: a constant is not worked out now, nor a quantity from what was found
+  by it.
 - Left: lifting gives a second value (the acceleration taken for that of gravity); a body thrown up has no answer.

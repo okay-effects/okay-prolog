@@ -21,7 +21,7 @@
 - [x] P9c Names and laws of a reading checked by code: what the formula does is in the words, letters are no names, a
       unit fits its name, equalities left out are asked about, kinds join by their names (concept §10). Installed.
 - [x] P10 Relativity: conditions that are computed (`velocity` far less than `speed_of_light`) in place of asked ones;
-      Newton's laws and relativity read, joined, examined at the border with the classical laws: 20 of 20 on the last unseen set (concept §10).
+      Newton's laws and relativity read, joined, examined at the border with the classical laws: 37 of 37 on the last two unseen sets (concept §10).
 - [x] P10a A solver is an effect that gives facts on demand (`Solvers`): `formula` and `find` through `World.Perform`,
       no way of their own in the engine.
 - [x] P10b `find` joins any predicate that answers with facts (`facts([…])`), not formulas alone.
