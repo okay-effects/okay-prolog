@@ -215,6 +215,10 @@ class FunctionsSuite extends munit.FunSuite:
       "\"target\":\"work\"}"
     val r = run(Llm.fake[Llm, Pure, Exam.Reading](_ => reading)(Exam.read[Llm](Vector("mass", "way", "work"), "?")))
     assertEquals((r.known.keySet, r.unread), (Set("way"), Vector("mass is '5 пудов'")))
+    // nothing is nothing in any unit, and a remark is no value
+    assertEquals(Exam.value("0 m/s (starts from rest)"), okay.calc.Quantity.parse("0 m/s"))
+    val metre = okay.calc.Quantity.parse("1 m").get.dim
+    assertEquals(Exam.fitting(Vector("way" -> metre))("way", Exam.value("0 (at rest)").get).map(_.dim), Some(metre))
     // a unit the name cannot have: the value is not taken for that name
     val speed = okay.calc.Quantity.parse("1 m/s").get.dim
     val s = run(Llm.fake[Llm, Pure, Exam.Reading](_ => reading)(Exam.read[Llm](Vector("mass", "way", "work"), "?",

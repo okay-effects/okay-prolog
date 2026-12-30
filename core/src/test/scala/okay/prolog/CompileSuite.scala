@@ -124,6 +124,9 @@ class CompileSuite extends munit.FunSuite:
     assertEquals((compares.size, asked.size), (1, 1))
     assert(asked.head.toString.contains("only if: the mass does not change"), asked.head.toString)
     assertEquals(Joined.ready(r), r)
+    // it breaks down near the border: `below` it is far below
+    val near = read(law(Compare.said("below", "velocity", "speed_of_light", "breaks down near the speed of light")))
+    assert(near.rules.solvers.values.head.when.get.toString.contains("< 1 / 10 * speed_of_light"), near.toString)
     // words the passage does not have take the law away with them
     assertEquals(read(law(Compare.said("far_below", "velocity", "speed_of_light", "It is low"))).rules.solvers.size, 0)
   }

@@ -1,6 +1,6 @@
 package okay.prolog
 
-import okay.calc.{Dim, Quantity, Rational}
+import okay.calc.{Dim, Expr, Quantity, Rational}
 
 /** a value found: what it is, by which steps, from which books, on what trust, and under which conditions; `narrow`:
  * by a law that holds only where a comparison does, as a formula of low speeds */
@@ -42,7 +42,7 @@ final class Joined(val rules: Rules):
     val told = known.map((n, q) => (n, q.dim) -> q)
     var wants = Vector.empty[Term]
     var open = Vector.empty[String]
-    val two = Joined.met(rules)
+    val two = Joined.met(rules) ++ Joined.wholes(rules)
     /** what a chain took for one another, `taken`, makes no two quantities of one law one, however many steps it took */
     def sound(taken: Set[Set[String]]): Boolean = taken.isEmpty || {
       val one = taken.foldLeft(Vector.empty[Set[String]]) { (groups, pair) =>
@@ -63,7 +63,9 @@ final class Joined(val rules: Rules):
       val values = rules.constants ++ at.map { case ((n, _), q) => n -> q }
       val (compares, others) = Compare.split(when)
       val judged = others.map(p => (p, None, p)) ++ compares.map { p =>
-        Declared.measured(p, values.get(_).map(Term.Num(_))) match
+        // the comparison may be of the speed where the law is of the velocity
+        def of(n: String) = values.get(n).orElse(values.find((k, _) => Joined.size(k) == Joined.size(n)).map(_._2))
+        Declared.measured(p, of(_).map(Term.Num(_))) match
           case put @ Term.Struct(op, Vector(a, b)) => Solve.compared(op, a, b).toOption match
             case None => (Compare.asked(p), None, p)
             case known => (put, known, p)
@@ -148,7 +150,11 @@ final class Joined(val rules: Rules):
       val next = round(have)
       if next == have then have else if left == 0 then { whole = false; have } else go(next, left - 1)
     val all = go(start, rounds)
-    Joined.Ways(all.toVector.filter(_._1._1 == target).flatMap(_._2).sortBy(_.steps.size), whole, wants.distinct,
+    // "the change is the time, if it was zero at first", and by no law: that is the question said again
+    def law(f: Found) = f.steps.exists(_.contains(" by ")) || !f.taken.exists(p =>
+      p.exists(x => p.exists(Joined.starts(x, _))))
+    Joined.Ways(all.toVector.filter(_._1._1 == target).flatMap(_._2).filter(law).sortBy(_.steps.size), whole,
+      wants.distinct,
       open.distinct)
 
   /** the names of quantities near in meaning, as `same` on that nearness */
@@ -200,7 +206,8 @@ object Joined:
     narrowed(r.copy(solvers = laws, effects = r.effects.updated(Key("holds", 1), "said"),
       defaults = r.defaults ++ angles.map(n => Default(n, Quantity.parse("0").get,
         Some(holds(s"$n is 0, the two directions are one")), None)),
-      same = (r.same.filterNot(s => s.when.nonEmpty && apart(r, s.a, s.b)) ++ sizes(r) ++ changes(r)).distinct))
+      same = (r.same.filterNot(s =>
+        s.when.nonEmpty && (apart(r, s.a, s.b) || wholes(r)(Set(s.a, s.b)))) ++ sizes(r) ++ changes(r)).distinct))
 
   /** A SPEED IS THE SIZE OF A VELOCITY, and the language has numbers along one line and no vectors: the two names are
    * one quantity, if no law tells them apart */
@@ -213,14 +220,16 @@ object Joined:
   /** ONE BOOK HOLDS A LAW ALWAYS, ANOTHER SAYS WHERE IT ENDS: the same formula has the narrower condition in both. So
    * what a book of low speeds says of energy is not told of high ones, once a book that knows them is there */
   def narrowed(r: Rules): Rules =
-    def related(x: String, y: String) = x == y || r.same.exists(s => Set(s.a, s.b) == Set(x, y))
+    // by its name too: the translational kinetic energy is a kinetic energy
+    def related(x: String, y: String) = size(x) == size(y) || r.same.exists(s => Set(s.a, s.b) == Set(x, y)) ||
+      !change_(x) && !change_(y) && (kind(x, y) || kind(y, x))
     val limited = r.solvers.values.toVector.flatMap(d => d.solver match
       case f: Formula => Some(f -> Compare.split(d.when)._1).filter(_._2.nonEmpty)
       case _ => None)
     /** the names of `g` as `f` calls them, if the two are one formula */
     def one(f: Formula, g: Formula): Option[Map[String, String]] =
       val calls = g.places.flatMap((n, d) => f.places.filter((m, e) => d == e && related(n, m))
-        .sortBy(_._1 != n).headOption.map(n -> _._1)).toMap
+        .sortBy((m, _) => (m != n, size(m) != size(n))).headOption.map(n -> _._1)).toMap
       Option.when(f.places.size == g.places.size && calls.size == g.places.size &&
         calls.values.toSet.size == calls.size)(calls).filter { _ =>
         Vector(3, 5).forall { k =>
@@ -250,7 +259,22 @@ object Joined:
     val (xs, ys) = (alike(r.same, x), alike(r.same, y))
     met(r).exists(p => p.exists(xs) && p.exists(ys) && (p & xs) != (p & ys))
   /** a law tells the two apart */
-  def told(r: Rules, x: String, y: String): Boolean = met(r)(Set(x, y))
+  def told(r: Rules, x: String, y: String): Boolean = (met(r) ++ wholes(r))(Set(x, y))
+  /** A WHOLE IS NONE OF ITS PARTS, NOR A KIND OF ONE: by `total_energy = rest_energy + kinetic_energy` the energy is no
+   * translational kinetic energy either */
+  private def wholes(r: Rules): Set[Set[String]] =
+    val names = Joined(r).quantities.map(_._1).filterNot(change_)
+    def parts(e: Expr): Option[Vector[String]] = e match
+      case Expr.Var(n) => Some(Vector(n))
+      case Expr.Add(a, b) => parts(a).zip(parts(b)).map(_ ++ _)
+      case _ => None
+    val sums = r.solvers.values.toVector.flatMap(d => d.solver match
+      case Formula(_, Expr.Var(x), sum: Expr.Add) => parts(sum).map(x -> _)
+      case Formula(_, Expr.Var(x), Expr.Sub(Expr.Var(w), Expr.Var(y))) => Some(w -> Vector(x, y))
+      case _ => None)
+    (for (w, ps) <- sums if !change_(w); p <- ps if !change_(p)
+      z <- names if z == w || (kind(z, w) && kind(w, z)); y <- names if y == p || kind(y, p)
+      if y != z && !kind(z, p) yield Set(z, y)).toSet
   private def met(r: Rules): Set[Set[String]] =
     Joined(r).laws.flatMap(l => l.places.combinations(2).map(_.map(_._1).toSet)).toSet
   /** the names that are one quantity with `x`, with no condition */
@@ -279,7 +303,7 @@ object Joined:
     j.quantities.filterNot(_._2.isNone).map((x, d) => x -> j.quantities.collect {
       case (y, `d`) if y != x && !two(Set(x, y)) && !starts(x, y) && !starts(y, x) => y }).filter(_._2.nonEmpty)
 
-  private def starts(change: String, of: String) = changed(change).exists(w => !change_(of) && kind(of, w))
+  private[prolog] def starts(change: String, of: String) = changed(change).exists(w => !change_(of) && kind(of, w))
   private def change_(name: String) = changed(name).nonEmpty
   /** what a change is a change of */
   private def changed(name: String): Option[String] =
@@ -296,11 +320,8 @@ object Joined:
       val what = changed(x).getOrElse(x)
       Same(x, y, Some(holds((if what == y then "" else s"the only ${said(what)} that changes is the ${said(y)}, and ") +
         s"the ${said(y)} is zero at the beginning")), None)
-    def linked(x: String, y: String) = r.same.exists(s => Set(s.a, s.b) == Set(x, y))
     // the wider name is the narrower where nothing else of it is there
     val kinds = for (x, d) <- all; (y, e) <- all if x != y && d == e && !d.isNone && !change_(x) && !change_(y) &&
-        kind(y, x) && !kind(x, y) && !met(r)(Set(x, y)) &&
-        // a mass that is the rest mass is no relativistic one: a law tells those apart
-        (linked(x, y) || !all.exists((z, _) => z != y && linked(x, z) && met(r)(Set(y, z)))) yield
+        kind(y, x) && !kind(x, y) && !met(r)(Set(x, y)) && !wholes(r)(Set(x, y)) yield
       Same(x, y, Some(holds(s"the only ${said(x)} here is the ${said(y)}")), None)
     from ++ kinds

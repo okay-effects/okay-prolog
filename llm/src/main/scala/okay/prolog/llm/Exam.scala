@@ -47,13 +47,15 @@ object Exam:
         def sure(x: String, y: String) = Vector((x, y), (y, x)).exists(by.get(_).exists(_._1 == "same"))
         def rival(x: String, y: String) = !sure(x, y) && by.keys.exists((a, b) =>
           (a == x || b == x) && sure(a, b) && Joined.told(r, y, if a == x then b else a))
-        by.toVector.filterNot { case ((x, y), _) => rival(x, y) || rival(y, x) }
+        val same = by.toVector.filterNot { case ((x, y), _) => rival(x, y) || rival(y, x) }
           .sortBy(_._1).collect { case ((x, y), (k, why)) if x < y || !by.contains((y, x)) =>
           val k2 = by.get((y, x)).fold("none")(_._1)
           val kind = if k == "same" && k2 == "same" then "same" else "if"
           if kind == "same" then Same(x, y, None, Some(Source("said", s"$x is $y: $why")))
-          else Same(x, y, Some(Joined.holds(s"the number for $x is that for $y")), None) } }
-      .flatMap(same => settled(r.copy(same = r.same ++ same), said)).map(Joined.ready)
+          else Same(x, y, Some(Joined.holds(s"the number for $x is that for $y")), None) }
+        (same, rival) }
+      .flatMap((same, rival) => settled(r.copy(same = r.same ++ same), said).map(Joined.ready).map(j =>
+        j.copy(same = j.same.filterNot(s => s.when.nonEmpty && (rival(s.a, s.b) || rival(s.b, s.a))))))
 
   /** names that cannot all be one quantity, for a law tells two of them apart: the model says which `same` is false,
    * until the laws agree with all that are left */
@@ -100,8 +102,12 @@ object Exam:
       Json.obj("name" -> Json.Str(n), "value" -> Json.Str(Functions.shown(q))))), "target" -> Json.Str(target)).render
     def goal: Term = Term.of("find", Term.atom(target), Term.list(known.toVector.sortBy(_._1).map((n, q) =>
       Term.of("=", Term.atom(n), Term.Num(q)))), Term.Var("Value", 0))
-  /** `fits`: whether a quantity of that name is measured so; ten metres a second are no distance */
-  def read[R[_]](names: Vector[String], question: String, fits: (String, Quantity) => Boolean = (_, _) => true)(using
+  /** the quantities a question may give or ask for: a constant is told by nobody */
+  def names(r: Rules): Vector[String] = r.joined.quantities.map(_._1).distinct.filterNot(r.constants.contains)
+
+  /** `fits`: the value as a quantity of that name is measured; ten metres a second are no distance */
+  def read[R[_]](names: Vector[String], question: String, fits: (String, Quantity) => Option[Quantity] =
+      (_, q) => Some(q))(using
       In[Llm, R]): Reading ! R =
     val quoted = (names :+ "none").map(n => s"\"$n\"").mkString(",")
     val schema = "{\"type\":\"object\",\"properties\":{\"known\":{\"type\":\"array\",\"items\":{\"type\":\"object\"," +
@@ -116,15 +122,20 @@ object Exam:
       val told = j("known").list.toVector.filter(k => !Set("none", target)(k("name").string))
         .map(k => k("name").string -> k("value").string)
       val (known, unread) = told.partitionMap((n, v) =>
-        value(v).filter(fits(n, _)).map(n -> _).toLeft(s"$n is '$v'"))
+        value(v).flatMap(fits(n, _)).map(n -> _).toLeft(s"$n is '$v'"))
       Reading(target, known.toMap, unread) }
   /** as the laws of a program measure it; a name they do not speak of may be anything */
-  def fitting(quantities: Vector[(String, okay.calc.Dim)]): (String, Quantity) => Boolean =
+  def fitting(quantities: Vector[(String, okay.calc.Dim)]): (String, Quantity) => Option[Quantity] =
     val dims = quantities.groupMap(_._1)(_._2)
-    (n, q) => dims.get(n).forall(_.contains(q.dim))
+    // nothing is nothing in any unit: "initial velocity 0"
+    (n, q) => dims.get(n).fold(Some(q))(ds =>
+      if q.value.isZero && q.dim.isNone then ds.headOption.map(d => q.copy(dim = d))
+      else Option.when(ds.contains(q.dim))(q))
 
   /** a number with its unit as the question's language writes it: `1000 Вт`, `9,8 м/с²`, `40 kg·s⁻²`, `12 секунд` */
-  def value(said: String): Option[Quantity] =
+  def value(told: String): Option[Quantity] =
+    // `0 m/s (starts from rest)`: the remark is no value
+    val said = told.replaceAll("\\s+\\([^)]*[A-Za-z]{2}[^)]*\\)\\s*$", "")
     val latin = raised.replaceAllIn(letters.replaceAllIn(said, m => units.getOrElse(m.matched, m.matched)),
         m => "^" + m.matched.map(c => "-0123456789"("⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c))))
       .replace('·', '*').replace('⋅', '*').replace('×', '*').replaceAll("([0-9]),([0-9])", "$1.$2")

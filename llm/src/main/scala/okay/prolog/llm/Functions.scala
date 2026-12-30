@@ -217,7 +217,7 @@ object Functions:
    * chosen among the quantities; then found, its conditions put to the model with the question. None: the program has
    * no laws to join, or they do not speak of what is asked */
   def byLaws[R[_]](program: Program, question: String)(using In[Llm, R]): Option[Told] ! R =
-    val names = program.rules.joined.quantities.map(_._1).distinct
+    val names = Exam.names(program.rules)
     if !joins(program.rules) then pure(None)
     else Exam.read[R](names, question, Exam.fitting(program.rules.joined.quantities)).flatMap(r =>
       if r.target == "none" then pure(None)

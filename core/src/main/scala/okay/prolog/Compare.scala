@@ -29,7 +29,9 @@ object Compare:
   def read(t: Term, dims: Map[String, Dim]): Option[Either[String, (Term, String)]] = t match
     case Term.Struct(r, Vector(Term.Struct(a, Vector()), Term.Struct(b, Vector()), Term.Text(words)))
         if relations.contains(r) =>
-      val Relation(op, times, by) = relations(r)
+      // "it breaks down near the speed of light": what holds below a border it may not come near holds far below it
+      val nearly = r == "below" && far.exists(words.toLowerCase.contains)
+      val Relation(op, times, by) = relations(if nearly then "far_below" else r)
       Some(
         if a == b then Left("a quantity is not compared with itself")
         else if !by.exists(words.toLowerCase.contains) then

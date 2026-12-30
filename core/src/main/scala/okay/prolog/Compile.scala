@@ -139,7 +139,8 @@ object Compile:
     case f: Formula =>
       val said = flat(quote)
       // "the amount m c^(2) is known as the rest energy" is an equality said in words
-      val equal = said.contains('=') || (said.contains("known as") || said.contains("called")) && said.contains("^(")
+      val equal = said.contains('=') || Vector("known as", "called", "termed").exists(said.contains) &&
+        (said.contains("^(") || "\\b[b-hj-z] [b-hj-z]\\b".r.findFirstIn(said).nonEmpty)
       // a part tells the quantity if no other quantity of the law has it: `energy` tells no kind of energy
       val parts = f.places.map(_._1.split('_').toSet.filter(_.length > 2))
       val named = parts.zipWithIndex.count((ps, i) =>

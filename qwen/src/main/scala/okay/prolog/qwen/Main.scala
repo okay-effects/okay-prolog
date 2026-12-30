@@ -67,7 +67,7 @@ object Main:
             val names = prompt.linesIterator.find(_.startsWith("The names: ")).get.drop(11).split(", ").toVector
             val question = prompt.substring(prompt.indexOf("The question: ") + 14)
             val r = run(Llm.on(model)(Exam.read[Llm](names, question,
-              joined.fold((_: String, _: okay.calc.Quantity) => true)(j => Exam.fitting(j.quantities)))))
+              joined.fold((_: String, q: okay.calc.Quantity) => Some(q))(j => Exam.fitting(j.quantities)))))
             val right = Json.fromText(answer)
             val got = Json.fromText(r.json)
             val (t, k) = (right("target") == got("target"), known(right) == known(got))
@@ -113,7 +113,7 @@ object Main:
     val names = joined.same
     val runs = Vector("a" -> Joined.ready(a).copy(same = names), "b" -> Joined.ready(b).copy(same = names),
       "both, no names joined" -> Joined.ready(a ++ b).copy(same = Vector.empty), "both" -> joined)
-    val quantities = Joined(a ++ b).quantities.map(_._1).distinct
+    val quantities = Exam.names(a ++ b)
     val marks = lines(questions).flatMap { q =>
       val r = run(Llm.on(model)(Exam.read[Llm](quantities, q(2), Exam.fitting(Joined(a ++ b).quantities))))
       println(s"\n[${q(0)}, ${q(1)}] ${q(2)}")

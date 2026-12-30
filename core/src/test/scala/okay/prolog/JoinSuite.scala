@@ -336,6 +336,38 @@ class JoinSuite extends munit.FunSuite:
       assert(Rules.parse(waves.replace("facts([mass, width])", bad)).left.exists(_.contains(why)), bad)
   }
 
+  test("a whole is none of its parts nor a kind of one; the border of a law reaches its kinds") {
+    val r = Joined.ready(fast ++ rules("""
+      :- solver(total(total_energy:"J", rest_energy:"J", kinetic_energy:"J"),
+        formula("total_energy = rest_energy + kinetic_energy")) @ proved("E", "R").
+      :- solver(rest(rest_energy:"J", mass:"kg", speed_of_light:"m/s"),
+        formula("rest_energy = mass * speed_of_light^2")) @ proved("E0", "R").
+      :- solver(old(kinetic_energy_translational:"J", mass:"kg", velocity:"m/s"),
+        formula("kinetic_energy_translational = mass * velocity^2 / 2")) @ proved("half", "E")."""))
+    def pair(a: String, b: String) = r.same.exists(s => Set(s.a, s.b) == Set(a, b))
+    assert(pair("kinetic_energy", "kinetic_energy_translational"), r.same.toString)
+    assert(!pair("total_energy", "kinetic_energy_translational"), r.same.toString)
+    // the old law's name is another, and it ends where the same formula does
+    assertEquals(r.solvers.values.count(_.when.exists(_.toString.contains("<"))), 2)
+    val all = r.same.flatMap(_.when).collect { case Term.Struct("holds", Vector(Term.Text(c))) => c }.toSet
+    // at 0.6 of light: 1.25 - 1 of the rest energy, and no other value
+    val quick = ask(r, "find(kinetic_energy, [mass = 1[kg], velocity = 179875474.8[m/s]], V)", yes = all)
+    assertEquals(values(quick).size, 1)
+    // a comparison said of the speed is of the velocity too
+    val force = Constants.si ++ rules("""
+      :- solver(force(force:"N", mass:"kg", acceleration:"m/s^2"), formula("force = mass * acceleration"))
+        when speed < 1/10 * speed_of_light @ proved("F").""")
+    assertEquals(values(ask(force, "find(force, [mass = 1[kg], acceleration = 2[m/s^2], velocity = 5[m/s]], V)")),
+      Set("2[N]"))
+    // nothing is found by calling the time a change in time
+    val clock = Joined.ready(rules(""":- solver(a(change_in_velocity:"m/s", acceleration:"m/s^2", change_in_time:"s"),
+      formula("change_in_velocity = acceleration * change_in_time")) @ proved("a").
+      :- solver(v(way:"m", velocity:"m/s", time:"s"), formula("way = velocity * time")) @ proved("v")."""))
+    val yes = clock.same.flatMap(_.when).collect { case Term.Struct("holds", Vector(Term.Text(c))) => c }.toSet
+    assert(yes.nonEmpty)
+    assertEquals(ask(clock, "find(change_in_time, [time = 10[s]], V)", yes = yes).verdict, Verdict.Unknown)
+  }
+
   test("a comparison nobody can compute is asked in words") {
     val r = Constants.si ++ rules(""":- effect(holds/1, said).
       :- solver(force(force:"N", mass:"kg", acceleration:"m/s^2"), formula("force = mass * acceleration"))
