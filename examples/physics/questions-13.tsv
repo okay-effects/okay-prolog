@@ -1,0 +1,20 @@
+b	5.30086*10^-19 J	How much energy has a photon if the frequency of the light is 8*10^14 Hz?
+b	4.96611*10^-19 J	Violet light has a wavelength of 4*10^-7 m. What is the energy of one of its photons?
+b	6.62149*10^-7 m	The photons of a lamp carry 3*10^-19 J each. What is the wavelength of its light?
+b	2.5*10^-19 J	Photons of 6*10^-19 J hit a metal with a work function of 3.5*10^-19 J. How much kinetic energy can an electron have at most when it gets out?
+b	3*10^-19 J	Photons of 5*10^-19 J free electrons whose kinetic energy is at most 2*10^-19 J. What is the work function of the metal?
+b	4.96611*10^-7 m	A metal has a work function of 4*10^-19 J. What is its threshold wavelength?
+b	-2.42126*10^-19 J	How much energy does the electron of a hydrogen atom have in the third orbit, n = 3?
+b	3.62607*10^-19 J	Light of 10^15 Hz shines on a metal whose work function is 3*10^-19 J. What is the greatest kinetic energy of the freed electrons?
+ab	3.63695*10^-10 m	What wavelength belongs to an electron of 9.10938*10^-31 kg that flies at 2*10^6 m/s?
+ab	3.96771*10^-12 m	A proton of 1.67*10^-27 kg has a speed of 100000 m/s. What is its de Broglie wavelength?
+ab	3.23508*10^-12 m	What is the de Broglie wavelength of an electron of 9.10938*10^-31 kg at 0.6c?
+ab	662630 m/s	A freed electron of 9.11*10^-31 kg has a kinetic energy of 2*10^-19 J. What is its velocity?
+ab	811552 m/s	Photons of 7*10^-19 J free electrons of 9.11*10^-31 kg from a metal with a work function of 4*10^-19 J. What velocity do the electrons reach at most?
+ab	1.10511*10^-27 kg*m/s	Light has a frequency of 5*10^14 Hz. What is the momentum of one of its photons?
+a	24 N	What force gives a body of 8 kg an acceleration of 3 m/s^2?
+a	15 kg*m/s	A ball of 0.5 kg flies at 30 m/s. What is its momentum?
+ab	-3200 J	A cart of 100 kg rolls at 8 m/s and comes to rest. By how much does its kinetic energy change?
+-	0.25	With what probability does the particle tunnel through the barrier?
+-	2	How many electrons can the first shell of an atom hold?
+-	1.6*10^-10 m	How large is an atom of gold?
