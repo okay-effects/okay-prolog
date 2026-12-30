@@ -10,3 +10,6 @@ excerpts: parts of the page are left out, nothing is reworded. For them `a` is t
 that of these three. `questions-5.tsv` was written before they were read, and the code was mended after its exams were
 seen; `questions-6.tsv` was written after those mends and before any program answered it. In both, the answers near the
 speed of light are the relativistic ones: what the older chapters alone would say there is a wrong answer.
+`questions-7.tsv` was written after the code was mended by what questions-6 showed, and before any program answered it.
+A question marked `-` in the older sets may have an answer since the newer chapters: the momentum of 3 kg at 2 m/s in
+`questions-2.tsv` and `questions-ru.tsv` is 6 kg m/s, which `newton.txt` says.
