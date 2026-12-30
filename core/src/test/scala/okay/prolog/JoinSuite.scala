@@ -481,6 +481,12 @@ class JoinSuite extends munit.FunSuite:
     // the time from the power as the mean one, never from both at once
     assertEquals(values(ask(r, "find(time, [power = 400[W], mass = 80[kg], initial_velocity = 0[m/s], " +
       "velocity = 5[m/s]], V)")), Set("2.5[s]"))
+    // a velocity told may be the first one or the last: who works out the other from it asks
+    val back = "find(initial_velocity, [velocity = 14[m/s], acceleration = 3[m/s^2], time = 4[s]], V)"
+    val which = collection.mutable.Set[String]()
+    assertEquals(values(ask(r, back, asked = which += _)), Set.empty)
+    assert(which.exists(_.contains("the velocity told is the last one")), which.toString)
+    assertEquals(values(ask(r, back, yes = which.toSet)), Set("2[m/s]"))
     // where one moment alone is told, nobody is asked
     assertEquals(values(ask(r, "find(power, [mass = 2[kg], acceleration = 4[m/s^2], velocity = 3[m/s]], V)")),
       Set("24[W]"))

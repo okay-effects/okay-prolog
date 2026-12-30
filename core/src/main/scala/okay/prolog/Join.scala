@@ -112,6 +112,11 @@ final class Joined(val rules: Rules):
     def mixed(by: Vector[Found], l: Law) =
       val used = by.flatMap(_.steps).flatMap(s => s.split(" by ").lift(1)).toSet + l.name
       used.flatMap(moments.get).exists((_, means) => means.exists(used))
+    /** "it rolls at 2 m/s and speeds up": where the beginning is worked out from a value told, that value was the last
+     * one, and it is asked whether it was */
+    def later(name: String): Option[Term] = Joined.begun(name).filter(known.contains).map(x =>
+      Joined.holds(s"the ${x.replace('_', ' ')} told is the last one, at the end of what happens, not the one at the " +
+        "beginning"))
     /** what a law gave for its place `i`, of the values `by`; none where they contradict, or its condition is false */
     def given_(l: Law, i: Int, s: Got, by: Vector[Found], taken: Set[Set[String]]) = s.args(i) match
       case Term.Num(q) =>
@@ -119,7 +124,7 @@ final class Joined(val rules: Rules):
         for
           at <- together(by.flatMap(_.at) ++ all)
           (asked, compared) <- fit(l.by.when, at ++ all)
-          when = asked ++ moments.get(l.name).map(_._1)
+          when = asked ++ moments.get(l.name).map(_._1) ++ later(l.places(i)._1)
           if !mixed(by, l) && !(q.value.signum < 0 && Joined.positive(l.places(i)._1))
           // refused in one of its parts, a condition is refused
           if !when.exists(denied)

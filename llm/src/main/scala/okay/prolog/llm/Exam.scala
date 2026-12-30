@@ -172,8 +172,14 @@ object Exam:
 
   /** how a question is given to be read */
   def asked(names: Vector[String], question: String): String =
+    // a value told before a change is the one the change begins with
+    val begins = names.filter(_.startsWith("initial_")).filter(n => names.contains(n.stripPrefix("initial_")))
+      .map(n => s"`$n` is the ${n.stripPrefix("initial_").replace('_', ' ')} something has when what is told begins, " +
+        s"before it changes; `${n.stripPrefix("initial_")}` is the one it has after, or where nothing changes it.\n")
     "Read the question: the values it gives and the one it asks for. Do not solve it, and do not add " +
-      "values it does not say. `none` is for what is not among the names.\n" +
+      "values it does not say. It may ask in everyday words: how heavy is a mass, how fast a velocity, how far a " +
+      "distance or a displacement, how long a time or a length. `none` is for what is not among the names.\n" +
+      begins.mkString +
       s"The names: ${names.mkString(", ")}\n" +
       "Reply as {\"known\":[{\"name\":\"…\",\"value\":\"5 kg\"}],\"target\":\"…\"}\n\n" +
       s"The question: $question"
