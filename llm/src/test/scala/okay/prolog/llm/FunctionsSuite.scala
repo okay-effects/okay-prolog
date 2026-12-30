@@ -158,6 +158,15 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(words("Сани едут 4 м/с, это 14.4 км/ч."), None)
   }
 
+  test("a change with a minus is said as the loss it is") {
+    def told(name: String, v: String) = Told(Exam.Reading(name, Map.empty), Answers(Vector(Answer(
+      Map("Value" -> Parse.term(v).fold(w => fail(w), identity)), Vector.empty, Vector.empty)), Vector.empty))
+    assertEquals(told("change_in_energy", "-750[J]").sentence,
+      "The change in energy is -750 J, that is 750 J less than at the beginning.")
+    assertEquals(told("change_in_energy", "750[J]").sentence, "The change in energy is 750 J.")
+    assertEquals(told("force", "-7[N]").sentence, "The force is -7 N.")
+  }
+
   test("a model runs the program: its call is answered, and it goes on") {
     val call = "<tool_call>\n{\"name\": \"speed\", \"arguments\": " +
       "{\"way\": \"36 km\", \"time\": \"2 h\"}}\n</tool_call>"

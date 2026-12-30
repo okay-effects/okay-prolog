@@ -221,6 +221,16 @@ no example proves the condition that it applies to what happens. What is exact i
 - a chain that gives one quantity two values is no answer;
 - several values are all shown: none is chosen silently.
 
+How it chooses among the ways (`Join`), each rule here after an answer it had spoiled:
+- a border told by numbers is computed: "low speed" is `velocity` far less than `speed_of_light`, compared as soon as
+  the value is known. A border is given only to laws that do not themselves count with that relation;
+- a law of a moment holds at the beginning too (`at_first_…`), so a change is computed and not taken on trust;
+- a value told of a changing thing may be its first or its last one: whoever works out the beginning from it asks;
+- the mean over a time and the value at a moment are not mixed in one way;
+- a whole is no kind of its part (total energy is no kinetic energy), and a renaming taken on trust answers nothing;
+- mass and time are not negative; the origin of a position is a choice, said as one;
+- of two ways to different values, the one that stands on less stays; where neither does, both are shown.
+
 What the model says: `same` with no condition (both names must choose each other), or `when holds("…")` (one side is
 enough). `holds/1` is an effect, its answers only `said`; a reply that cannot be read is not known, and so not used.
 

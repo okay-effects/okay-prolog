@@ -87,10 +87,15 @@ final case class Told(reading: Exam.Reading, answers: Answers):
     answers.ways.map(_.values("Value")).collect { case Term.Num(q) => Functions.shown(q) }.distinct
   /** why no more is told */
   def open: Vector[String] = answers.open ++ reading.unread.map(u => s"$u, which could not be read")
+  /** "how much does it lose": a change with a minus, said as the loss it is */
+  def less: String = values match
+    case Vector(v) if name.startsWith("change in ") && v.startsWith("-") =>
+      s", that is ${v.drop(1)} less than at the beginning"
+    case _ => ""
   /** the answer alone */
   def sentence: String = values match
     case Vector() => s"The program does not tell the $name: ${open.mkString("; ")}"
-    case Vector(v) => s"The $name is $v."
+    case Vector(v) => s"The $name is $v$less."
     case more => s"The program gives more than one value for the $name: ${more.mkString(", ")}."
 
   /** WHY, for a person: of each value its steps, what was taken to be so, and the book's words */
@@ -135,8 +140,8 @@ object Told:
    * number that neither the value nor the question has; the program's own sentence stands beside it anyway */
   def inWords[R[_]](told: Told, question: String)(using In[Llm, R]): Option[String] ! R = told.values match
     case Vector(value) =>
-      val text = s"A question: $question\n\nIts answer was computed: ${told.name} = $value. Tell it to the one who " +
-        "asked in one short sentence, in the language of the question. Keep the number as it is; add nothing."
+      val text = s"A question: $question\n\nIts answer was computed: ${told.name} = $value${told.less}. Tell it to " +
+        "the one who asked in one short sentence, in the language of the question. Keep the number as it is; add nothing."
       Llm.complete[R](Reader.say(text, 120)).map { f =>
         val said = f.reply.content.trim
         def numbers(s: String) = number.findAllIn(s).map(_.replace(',', '.')).toSet
