@@ -440,8 +440,52 @@ class JoinSuite extends munit.FunSuite:
     // a usual value under another name is no answer
     val named = r.copy(same = r.same :+ Same("height", "initial_position", Some(Joined.holds("b")), None))
     assertEquals(values(ask(named, "find(height, [time = 5[s]], V)", yes = all + "b")), Set.empty)
+    // the force of low speeds, by which a ship would get faster than light, gives no answer
+    val ship = Constants.si ++ rules("""
+      :- effect(holds/1, said).
+      :- solver(f(force:"N", mass:"kg", acceleration:"m/s^2"), formula("force = mass * acceleration"))
+        when velocity < 1/10 * speed_of_light @ proved("f").
+      :- solver(quick(velocity:"m/s", acceleration:"m/s^2", way:"m"), formula("velocity^2 = 2 * acceleration * way"))
+        @ proved("v").""")
+    def at(way: String) = run(Solve.ask[Pure](ship, Parse.term(s"find(velocity, [force = 1000000[N], " +
+      s"mass = 1000[kg], way = $way[m]], V)").toOption.get)((g, _) => pure(World.Reply.of(g))))
+    assertEquals(values(at("50000000000000")), Set.empty)
+    assertEquals(values(at("2")).size, 1)
+    // no mass is less than nothing
+    val back = rules(":- solver(f(force:\"N\", mass:\"kg\", acceleration:\"m/s^2\"), " +
+      "formula(\"force = mass * acceleration\")) @ proved(\"f\").")
+    assertEquals(values(ask(back, "find(mass, [force = -6[N], acceleration = 2[m/s^2]], V)")), Set.empty)
     // no question speaks of what was added
     assert(Joined.added(r)("initial_kinetic_energy") && !Joined.added(r)("initial_velocity"), Joined.added(r).toString)
+  }
+
+  test("what laws make opposite is no one quantity on trust; a power at a moment is not the mean one unasked") {
+    val r = Joined.ready(rules("""
+      :- solver(a(work:"J", change_in_kinetic_energy:"J"), formula("work = change_in_kinetic_energy")) @ proved("w").
+      :- solver(b(change_in_kinetic_energy:"J", change_in_potential_energy:"J"),
+        formula("change_in_kinetic_energy = -1 * change_in_potential_energy")) @ proved("c").
+      :- solver(k(kinetic_energy:"J", mass:"kg", velocity:"m/s"),
+        formula("kinetic_energy = mass * velocity^2 / 2")) @ proved("k").
+      :- solver(v(velocity:"m/s", initial_velocity:"m/s", acceleration:"m/s^2", time:"s"),
+        formula("velocity = initial_velocity + acceleration * time")) @ proved("v").
+      :- solver(f(force:"N", mass:"kg", acceleration:"m/s^2"), formula("force = mass * acceleration")) @ proved("f").
+      :- solver(p(power:"W", work:"J", time:"s"), formula("power = work / time")) @ proved("p").
+      :- solver(q(power:"W", force:"N", velocity:"m/s"), formula("power = force * velocity")) @ proved("q").
+      :- same(work, change_in_potential_energy) when holds("x")."""))
+    assert(!r.same.exists(s => Set(s.a, s.b) == Set("work", "change_in_potential_energy")), r.same.toString)
+    val runner = "find(power, [mass = 80[kg], initial_velocity = 0[m/s], velocity = 5[m/s], time = 2.5[s]], V)"
+    val asked = collection.mutable.Set[String]()
+    assertEquals(values(ask(r, runner, asked = asked += _)), Set("400[W]"))
+    assert(asked.exists(_.contains("not the mean")), asked.toString)
+    assertEquals(values(ask(r, runner, yes = asked.toSet)), Set("400[W]", "800[W]"))
+    // the time from the power as the mean one, never from both at once
+    assertEquals(values(ask(r, "find(time, [power = 400[W], mass = 80[kg], initial_velocity = 0[m/s], " +
+      "velocity = 5[m/s]], V)")), Set("2.5[s]"))
+    // where one moment alone is told, nobody is asked
+    assertEquals(values(ask(r, "find(power, [mass = 2[kg], acceleration = 4[m/s^2], velocity = 3[m/s]], V)")),
+      Set("24[W]"))
+    // nothing is granted of the quantities there were at first: what laws do not tell of them is not known
+    assert(!r.same.exists(s => s.a.startsWith("initial_") && s.when.nonEmpty), r.same.toString)
   }
 
   test("a comparison nobody can compute is asked in words") {

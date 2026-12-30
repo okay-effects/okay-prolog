@@ -149,7 +149,11 @@ object Compile:
       // a number said in words is lost first
       val lost = Vector("half" -> "2", "twice" -> "2", "double" -> "2", "third" -> "3", "quarter" -> "4").find((w, n) =>
         s"\\b$w\\b".r.findFirstIn(said).nonEmpty && !s"(^|[^0-9^])$n".r.findFirstIn(law).nonEmpty)
-      lost.map((w, _) => s"the words quoted say '$w', and the formula does not").orElse(
+      // the rate of a change is of changes: F = (d p)/(d t) is no momentum by a time
+      def rate = "\\(d [^()]*\\)\\s*/\\s*\\(d t\\)".r.findFirstIn(quote).nonEmpty && f.places.exists((n, d) =>
+        d == okay.calc.Quantity.parse("1 s").get.dim && !n.startsWith("change"))
+      lost.map((w, _) => s"the words quoted say '$w', and the formula does not").orElse(Option.when(rate)(
+        "(d x)/(d t) is a change by a change: change_in_x / change_in_time")).orElse(
         Option.when(quote.trim.endsWith("...") && Compare.split(d.when)._1.isEmpty)(
           "the sum goes on where the words quoted end: say where what is left out is small")).orElse(
         Option.when(!equal && named < 2)(

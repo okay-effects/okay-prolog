@@ -1,6 +1,7 @@
 package okay.prolog
 
 import okay.calc.{Dim, Expr, Quantity, Rational}
+import scala.math.Ordering.Implicits.infixOrderingOps
 
 /** a value found: what it is, by which steps, from which books, on what trust, and under which conditions; `narrow`:
  * by a law that holds only where a comparison does, as a formula of low speeds */
@@ -42,7 +43,7 @@ final class Joined(val rules: Rules):
     val told = known.map((n, q) => (n, q.dim) -> q)
     var wants = Vector.empty[Term]
     var open = Vector.empty[String]
-    val two = Joined.met(rules) ++ Joined.wholes(rules)
+    val two = Joined.met(rules) ++ Joined.wholes(rules) ++ Joined.unlikes(rules)
     /** what a chain took for one another, `taken`, makes no two quantities of one law one, however many steps it took */
     def sound(taken: Set[Set[String]]): Boolean = taken.isEmpty || {
       val one = taken.foldLeft(Vector.empty[Set[String]]) { (groups, pair) =>
@@ -79,24 +80,47 @@ final class Joined(val rules: Rules):
       if told.contains(at) then have
       else old.find(o => Joined.near(o.value, f.value)) match
         // where two laws agree the simpler one is told, and where they part by little the one that always holds
-        // but what stands on less stays, for whoever is asked of the rest may not know it
-        case Some(o) => if less(f, o) || (f.narrow && !o.narrow && !less(o, f)) then instead(o) else have
+        // but first of all what the laws alone give, nothing taken for another
+        case Some(o) => if trust(f) < trust(o) then instead(o) else have
         case None => old.find(o => o.narrow != f.narrow && Joined.near(o.value, f.value, "0.01")) match
           case Some(o) => if o.narrow then instead(o) else have
           case None => more(have, at, f, old)
-    def less(a: Found, b: Found) = a.when.size < b.when.size && a.when.forall(b.when.contains)
+    def trust(f: Found) = (f.taken.size, if f.narrow then 0 else 1, f.when.size)
     def more(have: Have, at: (String, Dim), f: Found, old: Vector[Found]): Have =
       if old.size >= 4 then { whole = false; have }
       else have.updated(at, old :+ f)
     // the one asked may be known only under another name
     def spoken(q: (String, Dim)) = quantities.contains(q) || (q._1 == target && !quantities.exists(_._1 == target))
+    /** A LAW OF A MOMENT, where two moments are told: the power at the last velocity is not the mean one that is the
+     * work by the time. Which is meant is asked */
+    val moments: Map[String, (Term, Set[String])] =
+      val second = Quantity.parse("1 s").get.dim
+      def left(l: Law) = l.solver match
+        case Formula(_, Expr.Var(x), right) => Some(x -> right)
+        case _ => None
+      val means = laws.flatMap(l => left(l).collect {
+        case (x, Expr.Div(_, Expr.Var(t))) if l.places.contains((t, second)) => x -> l.name })
+      val rates = means.map(_._1).toSet
+      laws.flatMap(l => for
+        (x, right) <- left(l) if rates(x) && !l.places.exists(_._2 == second)
+        v <- right.vars.find(v => known.get(v).exists(now => known.get(s"${Joined.initial}$v").exists(_ != now)))
+      yield l.name -> (Joined.holds(s"the ${x.replace('_', ' ')} spoken of is that at the one moment when the " +
+        s"${v.replace('_', ' ')} is the last one, not the mean over the time"),
+        means.filter(_._1 == x).map(_._2).toSet))
+        .toMap
+    /** one chain takes a power for the mean one or for that of a moment, and not for both */
+    def mixed(by: Vector[Found], l: Law) =
+      val used = by.flatMap(_.steps).flatMap(s => s.split(" by ").lift(1)).toSet + l.name
+      used.flatMap(moments.get).exists((_, means) => means.exists(used))
     /** what a law gave for its place `i`, of the values `by`; none where they contradict, or its condition is false */
     def given_(l: Law, i: Int, s: Got, by: Vector[Found], taken: Set[Set[String]]) = s.args(i) match
       case Term.Num(q) =>
         val all = l.places.zip(s.args).collect { case (p, Term.Num(v)) => p -> v }
         for
           at <- together(by.flatMap(_.at) ++ all)
-          (when, compared) <- fit(l.by.when, at ++ all)
+          (asked, compared) <- fit(l.by.when, at ++ all)
+          when = asked ++ moments.get(l.name).map(_._1)
+          if !mixed(by, l) && !(q.value.signum < 0 && Joined.positive(l.places(i)._1))
           // refused in one of its parts, a condition is refused
           if !when.exists(denied)
         yield l.places(i) -> Found(q,
@@ -159,9 +183,14 @@ final class Joined(val rules: Rules):
       f.taken.exists(p => p.exists(x => p.exists(Joined.starts(x, _)))))
     /** what is taken for its own change, or for what its change is, is so only where there was none of it at first */
     val before = all.toVector.flatMap { case ((n, _), fs) =>
-      Joined.begun(n).filter(_ => fs.exists(f => !f.value.value.isZero)) }.toSet
+      Joined.begun(n).filter(_ => fs.exists(f => f.taken.isEmpty && !f.value.value.isZero)) }.toSet
     def begins(f: Found) = !f.taken.exists(p => p.exists(x => before(x) && p.exists(y => y != x && Joined.other(y, x))))
-    Joined.Ways(all.toVector.filter(_._1._1 == target).flatMap(_._2).filter(f => law(f) && begins(f))
+    /** a law of low speeds, used before the speed was known, does not end in a high one */
+    def within(f: Found) =
+      val used = f.steps.flatMap(_.split(" by ").lift(1)).toSet
+      held.forall(l => !used(l.name) || Compare.split(l.by.when)._1.isEmpty ||
+        laws.exists(o => o.name == l.name && fit(o.by.when, f.at).nonEmpty))
+    Joined.Ways(all.toVector.filter(_._1._1 == target).flatMap(_._2).filter(f => law(f) && begins(f) && within(f))
       .sortBy(_.steps.size), whole,
       wants.distinct,
       open.distinct)
@@ -213,12 +242,19 @@ object Joined:
         s"(cos|sin)\\($n\\)".r.findFirstIn(s"${f.left} ${f.right}").nonEmpty => n }
       case _ => Vector.empty).distinct.filterNot(n => r.defaults.exists(_.name == n))
     val whole = beginnings(narrowed(r.copy(solvers = laws)))
-    val known = changes(whole)
+    val stays = steady(whole)
+    // nor is a whole with such a part ever nothing, or some other part alone; and what there was at first is told by
+    // nothing but its own name
+    val heavy = wholes(whole).filter(p => (p & stays).nonEmpty).flatten -- stays
+    def moves(s: Same) = !stays(s.a) && !stays(s.b) && first(s.a) == first(s.b) &&
+      ((!heavy(s.a) && !heavy(s.b)) || (kind(s.a, s.b) && kind(s.b, s.a)))
+    val known = changes(whole).filter(moves)
     whole.copy(effects = r.effects.updated(Key("holds", 1), "said"),
       defaults = r.defaults ++ angles.map(n => Default(n, Quantity.parse("0").get,
         Some(holds(s"$n is 0, the two directions are one")), None)) ++ origins(r),
       same = (r.same.filterNot(known.contains).filterNot(s =>
-        s.when.nonEmpty && (apart(whole, s.a, s.b) || wholes(whole)(Set(s.a, s.b)) || partly(whole)(s))) ++
+        s.when.nonEmpty && (!moves(s) || apart(whole, s.a, s.b) || wholes(whole)(Set(s.a, s.b)) ||
+          partly(whole)(s) || unlike(whole)(s.a, s.b))) ++
         sizes(whole) ++ known).distinct)
 
   /** THE LAWS OF A MOMENT HOLD AT THE BEGINNING TOO. Where a program has `velocity` and `initial_velocity`, what
@@ -226,15 +262,8 @@ object Joined:
    * other: computed, where nobody has to be asked whether there was nothing at first */
   private def beginnings(r: Rules): Rules =
     val names = Joined(r).quantities.map(_._1).filterNot(r.constants.contains)
-    val laws = r.solvers.toVector.sortBy(_._1.toString).collect { case (k, d @ Declared(_, f: Formula, _, _))
-      if !k.name.startsWith(atFirst) && !f.places.exists((n, _) => first(n) || change_(n)) => (k, d, f) }
-    /** what tells `x` by the others, each at the same moment */
-    def telling(x: String) = laws.filter((_, _, f) => f.left == Expr.Var(x) && !f.right.vars.contains(x))
-    /** what is another at the beginning, of all that `x` stands on */
-    def varying(x: String, seen: Set[String]): Set[String] =
-      if names.contains(s"$initial$x") then Set(x) else if seen(x) then Set.empty else
-        val by = telling(x).flatMap((_, _, f) => f.right.vars.flatMap(varying(_, seen + x)))
-        if by.isEmpty then Set.empty else by.toSet + x
+    val moving = Moving(r)
+    import moving.*
     val changing = for c <- names; w <- changed(c).toVector; x <- names
       if !first(x) && !change_(x) && kind(x, w)
       v = varying(x, Set.empty) if v.nonEmpty yield (c, w, x, v)
@@ -255,6 +284,30 @@ object Joined:
       units.get(x).map(difference(if kind(w, x) then c else s"change_in_$x", x, _)))
     (copies ++ differences).flatMap(_.toOption).foldLeft(r)((all, more) =>
       all.copy(solvers = more.solvers ++ all.solvers))
+  /** what changes with the motion, by the laws of a moment */
+  private final class Moving(r: Rules):
+    private val named = Joined(r).quantities.map(_._1).toSet
+    val laws: Vector[(Key, Declared, Formula)] = r.solvers.toVector.sortBy(_._1.toString).collect {
+      case (k, d @ Declared(_, f: Formula, _, _))
+        if !k.name.startsWith(atFirst) && !f.places.exists((n, _) => first(n) || change_(n)) => (k, d, f) }
+    /** what tells `x` by the others, each at the same moment */
+    def telling(x: String): Vector[(Key, Declared, Formula)] =
+      laws.filter((_, _, f) => f.left == Expr.Var(x) && !f.right.vars.contains(x))
+    /** what is another at the beginning, of all that `x` stands on */
+    def varying(x: String, seen: Set[String] = Set.empty): Set[String] =
+      if named(s"$initial$x") then Set(x) else if seen(x) then Set.empty else
+        val by = telling(x).flatMap((_, _, f) => f.right.vars.flatMap(varying(_, seen + x)))
+        if by.isEmpty then Set.empty else by.toSet + x
+  /** WHAT STAYS WHILE THE WHOLE CHANGES: by its own laws the total energy moves with the velocity and the rest energy
+   * does not. It is no change then and no work, whatever is granted */
+  private def steady(r: Rules): Set[String] =
+    val m = Moving(r)
+    val stay = wholes(r).flatMap(p => p.toVector match
+      case Vector(a, b) => Vector(a -> b, b -> a)
+      case _ => Vector.empty).collect { case (z, p) if m.varying(z).nonEmpty && m.varying(p).isEmpty &&
+        m.telling(p).nonEmpty => p }
+    val by = stay.flatMap(m.telling(_).map((_, _, f) => s"${f.right}"))
+    stay ++ m.laws.collect { case (_, _, Formula(_, Expr.Var(x), right)) if by(s"$right") => x }
   private val initial = "initial_"
   private val atFirst = "at_first_"
   private def first(name: String) = name.startsWith(initial)
@@ -372,6 +425,27 @@ object Joined:
     s => s.when.nonEmpty && Vector((s.a, s.b), (s.b, s.a)).exists((z, y) =>
       !change_(z) && changed(y).fold(!kind(y, z))(c => !(kind(c, z) && kind(z, c))) &&
         parts(z).exists(meant(y, _)))
+  /** the laws make the one some number of times the other, as a change of one energy is the loss of another: they are
+   * not one quantity then */
+  private def unlikes(r: Rules): Set[Set[String]] =
+    val names = r.solvers.values.collect { case Declared(_, f: Formula, _, _) if f.places.size == 2 => f }
+      .flatMap(_.places.map(_._1)).toVector.distinct
+    val apart = unlike(r)
+    names.combinations(2).collect { case Vector(a, b) if apart(a, b) => Set(a, b) }.toSet
+  private def unlike(r: Rules): (String, String) => Boolean =
+    val one = Quantity.parse("1").get
+    val times = r.solvers.values.toVector.collect { case Declared(_, f: Formula, _, _) if f.places.size == 2 &&
+      f.places(0)._2 == f.places(1)._2 => f }.flatMap { f =>
+        val Vector((x, d), (y, _)) = f.places: @unchecked
+        f.answer(Vector(Term.Var("X", 0), Term.Num(one.copy(dim = d)))).toOption.flatMap(_.headOption).map(_.args(0))
+          .collect { case Term.Num(q) if !q.value.isZero => (x, y, q.value) } }
+    def go(at: Map[String, Rational]): Map[String, Rational] =
+      val next = times.foldLeft(at) { case (m, (x, y, k)) => (m.get(x), m.get(y)) match
+        case (None, Some(v)) => m.updated(x, v * k)
+        case (Some(v), None) => m.updated(y, v / k)
+        case _ => m }
+      if next.size == at.size then at else go(next)
+    (a, b) => go(Map(a -> one.value)).get(b).exists(v => !(v - one.value).isZero)
   private def met(r: Rules): Set[Set[String]] =
     Joined(r).laws.flatMap(l => l.places.combinations(2).map(_.map(_._1).toSet)).toSet
   /** the names that are one quantity with `x`, with no condition */
@@ -400,6 +474,8 @@ object Joined:
     j.quantities.filterNot(_._2.isNone).map((x, d) => x -> j.quantities.collect {
       case (y, `d`) if y != x && !two(Set(x, y)) && !starts(x, y) && !starts(y, x) => y }).filter(_._2.nonEmpty)
 
+  /** what there is never less of than nothing: a way that gives it is no way */
+  private def positive(name: String) = Set("mass", "time")(name.split('_').last) && !change_(name)
   /** the quantity `initial_velocity` is the beginning of */
   private def begun(name: String): Option[String] = Option.when(first(name))(name.stripPrefix(initial))
   /** no other name of `x`, nor a kind of it, but its change, or what is found by that */
@@ -417,7 +493,9 @@ object Joined:
     first(narrow) == first(wide) && words(wide).nonEmpty && words(wide).subsetOf(words(narrow))
   /** known from the names, no model is asked */
   private def changes(r: Rules): Vector[Same] =
-    val all = Joined(r).quantities
+    // of what there was at first only the laws tell
+    val made = added(r).filter(first)
+    val all = Joined(r).quantities.filterNot((n, _) => made(n))
     def said(n: String) = n.replace('_', ' ')
     val from = for (x, d) <- all; (y, e) <- all if d == e && starts(x, y) yield
       val what = changed(x).getOrElse(x)
