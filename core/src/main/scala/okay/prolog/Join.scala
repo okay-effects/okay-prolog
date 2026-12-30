@@ -390,7 +390,8 @@ object Joined:
     val all = Joined(r).quantities.map(_._1)
     all.flatMap(x => Some(size(x)).filter(y => y != x && all.contains(y) && !apart(r, x, y))
       .map(y => Same(y, x, None, Some(Source("said", "a speed is the size of a velocity", "language")))))
-  def size(name: String): String = name.split('_').map(p => if p == "speed" then "velocity" else p).mkString("_")
+  def size(name: String): String = name.split('_').filterNot(Set("the", "a", "an"))
+    .map(p => if p == "speed" then "velocity" else p).mkString("_")
 
   /** the names of `g` as `f` calls them, if the two are one formula */
   private def one(f: Formula, g: Formula)(related: (String, String) => Boolean): Option[Map[String, String]] =

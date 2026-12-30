@@ -647,3 +647,14 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(values(ask(named, "find(y, [w = 1[m], k = 3], V)", yes = Set("the only x here is the y"))),
       Set("2[m]", "3[m]"))
   }
+
+  test("a condition names a quantity with an article or without") {
+    val r = rules("""
+      :- effect(holds/1, said).
+      :- solver(freed(energy_of_photon:"J", work_function:"J", kinetic_energy:"J"),
+        formula("energy_of_photon = work_function + kinetic_energy")) when energy_of_the_photon > work_function
+        @ proved("e", "Q").""")
+    def of(e: Int) = ask(r, s"find(kinetic_energy, [energy_of_photon = $e[J], work_function = 3[J]], V)")
+    assertEquals((values(of(4)), of(4).open), (Set("1[J]"), Vector.empty))
+    assertEquals(of(3).verdict, Verdict.Unknown)
+  }
