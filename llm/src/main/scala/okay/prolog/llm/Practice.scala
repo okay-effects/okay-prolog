@@ -53,7 +53,7 @@ object Practice:
     Iterator.continually(quantities(rnd.nextInt(quantities.size))).take(if quantities.isEmpty then 0 else count * 20)
       .flatMap(t => way(t, Set.empty, 1).map(Exam.Reading(t._1, _)))
       .filter(r => r.known.nonEmpty && !r.known.contains(r.target) &&
-        rules.joined.ways(r.target, r.known, Set.empty, Vector.empty)._1.nonEmpty)
+        rules.joined.ways(r.target, r.known, Set.empty, Vector.empty).found.nonEmpty)
       .distinctBy(r => (r.target, r.known.keySet)).take(count).toVector
   private val numbers = Vector("2", "3", "4", "5", "8", "10", "12", "20", "25", "40", "50", "100")
 

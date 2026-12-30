@@ -288,6 +288,54 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(kept("with(book, motion(V, 2[kg], 10[m/s]))")._2.ways.map(_.values("V").toString), Vector("7[J]"))
   }
 
+  private val waves = """
+    :- solver(level(mass:"kg", width:"m", number:"1", energy:"J"), facts([mass, width])).
+    :- solver(photon(energy:"J", planck:"J*s", frequency:"s^-1"), formula("energy = planck * frequency"))
+      @ proved("E = h f", "Q").
+    :- solver(density(mass:"kg", heft:"kg/m", width:"m"), formula("mass = heft * width")) @ proved("m", "Q").
+    :- default(planck = 6[J*s])."""
+  private val box = """
+    quantum(1). quantum(2).
+    level(M, W, N, E) :- quantum(N), E is 6[J*s]^2 * N^2 / (8 * M * W^2) @ proved("the levels of a box", "S")."""
+
+  test("find joins whatever answers with facts: clauses, a handler, a program outside, a model") {
+    val r = rules(waves + box)
+    assertEquals(rules(r.text), r)
+    val known = "mass = 1[kg], width = 1[m]"
+    // each level is a fact, its number with its energy: 36 * n^2 / 8
+    assertEquals(ask(r, s"find(frequency, [$known], V)").ways.map(_.values("V").toString).toSet,
+      Set("0.75[Hz]", "3[Hz]"))
+    val second = ask(r, s"find(frequency, [$known, number = 2], V)")
+    assertEquals(second.ways.map(_.values("V").toString), Vector("3[Hz]"))
+    assertEquals(second.verdict, Verdict.Proved)
+    assertEquals(second.ways.head.quotes.map(_.book).toSet, Set("S", "Q"))
+    // what it needs may itself be found first: the mass by a formula
+    assertEquals(ask(r, "find(energy, [heft = 1[kg/m], width = 1[m], number = 1], V)").ways.map(_.values("V").toString),
+      Vector("4.5[J]"))
+    // asked by itself it is the predicate it was
+    assertEquals(ask(r, "level(1[kg], 1[m], 1, E)").ways.map(_.values("E").toString), Vector("4.5[J]"))
+    // another may stand in its place
+    val other = r ++ rules("lab:level(M, W, N, E) :- N = 1, E = 12[J].")
+    assertEquals(ask(other, s"with(lab, find(frequency, [$known], V))").ways.map(_.values("V").toString),
+      Vector("2[Hz]"))
+  }
+
+  test("a solver outside is asked once, trusted as it is declared; if it does not know, neither does find") {
+    val r = rules(waves + ":- effect(level/4, said).")
+    val goal = Parse.term("find(frequency, [mass = 1[kg], width = 1[m]], V)").toOption.get
+    var asked = 0
+    def by(reply: World.Reply) = run(Solve.ask[Pure](r, goal) { (_, _) => asked += 1; pure(reply) })
+    val got = by(World.Reply.of(Parse.term("level(1[kg], 1[m], 1, 12[J])").toOption.get))
+    assertEquals((got.verdict, got.ways.map(_.values("V").toString), asked), (Verdict.Assuming, Vector("2[Hz]"), 1))
+    assertEquals(got.ways.head.because.map(_.kind), Vector("said"))
+    val none = by(World.Reply.unknown("the solver is not there"))
+    assertEquals(none.verdict, Verdict.Unknown)
+    assert(none.open.exists(_.contains("the solver is not there")), none.open.toString)
+    for (bad, why) <- Vector("facts([size])" -> "not among", "facts(mass)" -> "expected",
+        "facts([mass, width, number, energy])" -> "nothing is left") do
+      assert(Rules.parse(waves.replace("facts([mass, width])", bad)).left.exists(_.contains(why)), bad)
+  }
+
   test("a comparison nobody can compute is asked in words") {
     val r = Constants.si ++ rules(""":- effect(holds/1, said).
       :- solver(force(force:"N", mass:"kg", acceleration:"m/s^2"), formula("force = mass * acceleration"))

@@ -11,9 +11,11 @@ final case class Assumption(kind: String, what: String):
 
 /** THE ONE EFFECT OF THE LANGUAGE: a goal nobody inside answers is asked of the world, with what it rests on so far.
  * A handler gives every answer it has; the program goes on from each. A solver, a model, a memory, a page, a person:
- * all this. `denied`: conditions that were asked and do not hold; `bits`: how near a meaning will do */
+ * all this. `denied`: conditions that were asked and do not hold; `bits`: how near a meaning will do; `told`: what
+ * came of the goals whoever answers asked for */
 enum World[X]:
-  case Perform(goal: Term, because: Vector[Assumption], denied: Set[Term] = Set.empty, bits: Option[Int] = None)
+  case Perform(goal: Term, because: Vector[Assumption], denied: Set[Term] = Set.empty, bits: Option[Int] = None,
+      told: Map[Term, World.Reply] = Map.empty)
     extends World[World.Reply]
 
 object World:
@@ -21,8 +23,9 @@ object World:
    * steps to it, and the goals that must hold for it to be used */
   final case class Known(goal: Term, because: Vector[Assumption] = Vector.empty, quotes: Vector[Source] = Vector.empty,
     steps: Vector[String] = Vector.empty, when: Vector[Term] = Vector.empty)
-  /** `open`: why there may be more, or why nothing can be said — which is not the same as "no" */
-  final case class Reply(known: Vector[Known], open: Option[String] = None)
+  /** `open`: why there may be more, or why nothing can be said — which is not the same as "no". `wants`: goals whose
+   * facts are needed first; they are asked of the program, and the same is performed again with what they gave */
+  final case class Reply(known: Vector[Known], open: Option[String] = None, wants: Vector[Term] = Vector.empty)
   object Reply:
     def of(goals: Term*): Reply = Reply(goals.toVector.map(Known(_)))
     def unknown(why: String): Reply = Reply(Vector.empty, Some(why))
@@ -237,14 +240,19 @@ object Solve:
      * once; those that do not hold are told to whoever answered, who may know another way */
     private def performed(s: Term, trust: String, goal: Goal, rest: List[Goal], way: Way): Way ! Search =
       val asked = fill(s, way.values)
-      def ask(held: Map[Term, Way], denied: Set[Term]): Way ! Search =
-        perform[World](World.Perform(asked, way.because, denied, goal.bits)).flatMap(reply =>
-          settle(reply.copy(known = reply.known.filterNot(_.when.exists(denied))), held, denied))
-      def settle(reply: World.Reply, held: Map[Term, Way], denied: Set[Term]): Way ! Search =
+      type Told = Map[Term, World.Reply]
+      def ask(held: Map[Term, Way], denied: Set[Term], told: Told): Way ! Search =
+        perform[World](World.Perform(asked, way.because, denied, goal.bits, told)).flatMap(reply =>
+          reply.wants.distinct.filterNot(told.contains) match
+            case Vector() =>
+              settle(reply.copy(known = reply.known.filterNot(_.when.exists(denied))), held, denied, told)
+            case more => more.foldLeft(pure[Told, Search](told))((acc, g) =>
+              acc.flatMap(all => facts(g, goal, way).map(all.updated(g, _)))).flatMap(ask(held, denied, _)))
+      def settle(reply: World.Reply, held: Map[Term, Way], denied: Set[Term], told: Told): Way ! Search =
         reply.known.flatMap(_.when).find(!held.contains(_)) match
           case Some(c) => seen.flatMap(before => firstOf(Goal(c, goal.within, None), way).flatMap {
-            case (Some(w), _) => settled(before).flatMap(_ => settle(reply, held.updated(c, w), denied))
-            case (None, _) => ask(held, denied + c) })
+            case (Some(w), _) => settled(before).flatMap(_ => settle(reply, held.updated(c, w), denied, told))
+            case (None, _) => ask(held, denied + c, told) })
           case None => reply.open.fold(unit[Search])(note).flatMap(_ =>
             Choose.among[World.Known, Search](reply.known.toList).flatMap(k => fresh.flatMap { n =>
               val on = k.when.map(held).foldLeft(way)((w, c) =>
@@ -255,4 +263,12 @@ object Solve:
                 case None => none
                 case Some(w) => solve(rest, if trust == "exact" then w
                   else w.assuming(Vector(Assumption(trust, fill(asked, w.values).toString)))) }))
-      ask(Map.empty, Set.empty)
+      ask(Map.empty, Set.empty, Map.empty)
+
+    /** every fact a goal gives, for whoever wants them; what the goal left open is told with them, not lost */
+    private def facts(g: Term, by: Goal, way: Way): World.Reply ! Search =
+      val here = Way(Map.empty, way.because, Vector.empty)
+      seen.flatMap(before => inside(Goal(g, by.within, None), here).flatMap((ws, _) => seen.flatMap(after =>
+        settled(before).map(_ => World.Reply(ws.toVector.map(w =>
+          World.Known(fill(g, w.values), w.because.diff(way.because), w.quotes, w.steps)),
+          Option(after.open.drop(before.open.size).distinct).filter(_.nonEmpty).map(_.mkString("; ")))))))

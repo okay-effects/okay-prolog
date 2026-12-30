@@ -58,7 +58,7 @@ object Main:
       val joined = program.headOption.map(rules(_).joined)
       def known(j: Json) = j("known").list.map(k => k("name").string -> k("value").string).toSet
       def answers(j: Json) = joined.map(_.ways(j("target").string, known(j).flatMap((n, v) =>
-        okay.calc.Quantity.parse(v).map(n -> _)).toMap, Set.empty, Vector.empty)._1.map(_.value))
+        okay.calc.Quantity.parse(v).map(n -> _)).toMap, Set.empty, Vector.empty).found.map(_.value))
       def same(xs: Vector[okay.calc.Quantity], ys: Vector[okay.calc.Quantity]) =
         xs.forall(x => ys.exists(Joined.near(x, _))) && ys.forall(y => xs.exists(Joined.near(_, y)))
       val marks = Files.readString(Path.of(pairs)).linesIterator.map(Json.fromText)

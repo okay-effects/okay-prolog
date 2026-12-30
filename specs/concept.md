@@ -29,7 +29,8 @@ program that asks.
 `speed(5[m/s], 36[km], 2[h])` comes back as if it had always been written: with what it rests on, the book's words, the
 steps, and the goals it holds under (`World.Known`). The engine knows of no formula and no joining of laws, only of
 facts. It asks each fact's conditions as goals, once; those that do not hold it tells to whoever answered, who may know
-another way. So `with(memo, find(…))` keeps what was solved, and a clause of a handler may stand in a law's place.
+another way. A solver asks for nothing itself: it may say which facts it needs first (`World.Reply.wants`), and is
+performed again with them. So `with(memo, find(…))` keeps what was solved, and a clause of a handler may stand in a law's place.
 
 ```
 book ──Read──▶ sentences ──judge──▶ program (.pl) ──pack──▶ tensors + functions ──▶ Qwen3 / Qwen4
@@ -52,6 +53,11 @@ memo:llm(Q, A) :- (recall(told(Q, B)) -> A = B ; llm(Q, A), remember(told(Q, A))
 - **A new effect is made of those there are.** `handler:head :- body` is a clause of a handler; `with(memo, Goal)` puts
   it around a goal. Its own body asks what is *outside* it, so `memo` above asks the real model once and memory after.
 - **A new kind of solver** is a word in `Solver.kinds`: how its declaration is read, how it answers. `formula` is one.
+- **`facts([mass, width])`** in a solver's place joins any predicate of quantities to the laws: `:- solver(level(mass:"kg",
+  width:"m", number:"1", energy:"J"), facts([mass, width])).` Once those named are known, `level(…)` is asked as a goal
+  and all its facts are used, each with its values together: the energy goes with its number. Clauses answer it, or a
+  handler, a program outside, a model; what it says is trusted as it is declared. So `find` goes through a law, a
+  numerical solver and a law again, and nobody writes the plan.
 - **A condition**: `Sentence when Goal`, for a law, a name or a default; it is used only where the goal holds. The goal is
   asked like any other: clauses, a handler, a model, a memory or a person may answer it. Not known is not held.
 - **A condition that compares quantities**, `when speed < 1/10 * light`, is computed and nobody is asked: the names

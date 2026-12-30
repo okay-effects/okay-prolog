@@ -15,13 +15,28 @@ final case class Clause(head: Term.Struct, body: Term, from: Option[Source]):
 
 /** A SOLVER INSIDE THE LANGUAGE: what a goal's arguments, some of them not known, come to; no search, no effects */
 trait Solver:
+  /** the quantities it relates, in their order */
+  def places: Vector[(String, Dim)]
   def answer(args: Vector[Term]): Either[String, Vector[Solver.Found]]
 object Solver:
   /** the arguments, all known; `rounded` when the numbers were not exact */
   final case class Found(args: Vector[Term], rounded: Boolean)
   /** WHERE THE LANGUAGE GROWS BY KINDS: a word, and how its declaration is read */
   type Kind = (Vector[(String, Dim)], Vector[Term]) => Either[String, Solver]
-  val kinds: Map[String, Kind] = Map("formula" -> Formula.read)
+  val kinds: Map[String, Kind] = Map("formula" -> Formula.read, "facts" -> Asked.read)
+
+/** ANY PREDICATE OF QUANTITIES, JOINED TO THE LAWS: `:- solver(level(mass:"kg", width:"m", number:"1", energy:"J"),
+ * facts([mass, width]))`. Its facts are asked for once `needs` are known, of whoever answers `level/4`: clauses, a
+ * handler, a program outside, a model. It computes nothing itself: `find` gets the facts by `World.Reply.wants` */
+final case class Asked(places: Vector[(String, Dim)], needs: Set[String]) extends Solver:
+  def answer(args: Vector[Term]): Either[String, Vector[Solver.Found]] = Left("it is asked, not computed")
+object Asked:
+  val read: Solver.Kind = (places, body) => body.map(Term.elements) match
+    case Vector(Some(names)) =>
+      val needs = names.map { case Term.Struct(n, Vector()) => n; case other => other.toString }
+      needs.find(n => !places.exists(_._1 == n)).map(n => s"'$n' is not among its values")
+        .toLeft(Asked(places, needs.toSet)).filterOrElse(_.needs.size < places.size, "nothing is left to find")
+    case _ => Left("facts([what must be known]) was expected")
 
 /** `formula("v = distance / time")`: solved for whichever argument is not known */
 final case class Formula(places: Vector[(String, Dim)], left: Expr, right: Expr) extends Solver:
@@ -82,8 +97,8 @@ final case class Declared(sign: Term, solver: Solver, from: Option[Source], when
   def term: Term = Declared.said(sign, when, from)
   /** its condition with the law's own quantities, and `constants`, put in where it compares them */
   def at(args: Vector[Term], constants: Map[String, Quantity]): Declared = solver match
-    case f: Formula if when.nonEmpty =>
-      val known = constants.map((n, q) => n -> Term.Num(q)) ++ f.places.map(_._1).zip(args)
+    case s if when.nonEmpty =>
+      val known = constants.map((n, q) => n -> Term.Num(q)) ++ s.places.map(_._1).zip(args)
       copy(when = when.map(Declared.measured(_, known.get)))
     case _ => this
 

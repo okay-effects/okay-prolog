@@ -6,7 +6,8 @@ import okay.calc.{Dim, Quantity, Rational}
  * by a law that holds only where a comparison does, as a formula of low speeds */
 final case class Found(value: Quantity, steps: Vector[String] = Vector.empty, sources: Vector[Source] = Vector.empty,
     when: Vector[Term] = Vector.empty, at: Map[(String, Dim), Quantity] = Map.empty,
-    taken: Set[Set[String]] = Set.empty, narrow: Boolean = false):
+    taken: Set[Set[String]] = Set.empty, narrow: Boolean = false,
+    because: Vector[Assumption] = Vector.empty):
   def books: Set[String] = sources.map(_.book).toSet.filter(_.nonEmpty)
 
 /**
@@ -17,26 +18,30 @@ final case class Found(value: Quantity, steps: Vector[String] = Vector.empty, so
  */
 final class Joined(val rules: Rules):
   private final case class Law(name: String, places: Vector[(String, Dim)], solver: Solver, by: Declared)
-  private val laws: Vector[Law] = rules.solvers.toVector.sortBy(_._1.toString).flatMap { (k, d) => d.solver match
-    case f: Formula => Some(Law(k.name, f.places, f, d))
-    case _          => None }
+  /** a fact of a law: its values, and what they rest on */
+  private final case class Got(args: Vector[Term], rounded: Boolean, because: Vector[Assumption] = Vector.empty,
+    quotes: Vector[Source] = Vector.empty, steps: Vector[String] = Vector.empty)
+  private val laws: Vector[Law] = rules.solvers.toVector.sortBy(_._1.toString)
+    .map((k, d) => Law(k.name, d.solver.places, d.solver, d))
   /** each quantity the laws speak of, with its dimension */
   val quantities: Vector[(String, Dim)] = laws.flatMap(_.places).distinct.sortBy(_._1)
 
   /** the ways to `target`, the shortest first: more than one value is a disagreement, and all are given. What stands on
    * a condition of `denied` is not used. `nearly`: names taken for one another besides the program's own */
   def find(target: String, known: Map[String, Quantity], denied: Set[Term] = Set.empty,
-      nearly: Vector[Same] = Vector.empty): Vector[Found] = ways(target, known, denied, nearly)._1
+      nearly: Vector[Same] = Vector.empty): Vector[Found] = ways(target, known, denied, nearly).found
 
-  /** and whether these are all there are */
+  /** and whether these are all there are; or what must be asked first. `facts`: what came of what was asked */
   def ways(target: String, known: Map[String, Quantity], denied: Set[Term], nearly: Vector[Same],
-      rounds: Int = 6): (Vector[Found], Boolean) =
+      rounds: Int = 6, facts: Map[Term, World.Reply] = Map.empty): Joined.Ways =
     type Have = Map[(String, Dim), Vector[Found]]
     var whole = true
     def holds(when: Option[Term]) = !when.exists(denied)
     val held = laws.filter(l => holds(l.by.when))
     val names = (rules.same ++ nearly).filter(s => holds(s.when))
     val told = known.map((n, q) => (n, q.dim) -> q)
+    var wants = Vector.empty[Term]
+    var open = Vector.empty[String]
     val two = Joined.met(rules)
     /** what a chain took for one another, `taken`, makes no two quantities of one law one, however many steps it took */
     def sound(taken: Set[Set[String]]): Boolean = taken.isEmpty || {
@@ -82,21 +87,38 @@ final class Joined(val rules: Rules):
     // the one asked may be known only under another name
     def spoken(q: (String, Dim)) = quantities.contains(q) || (q._1 == target && !quantities.exists(_._1 == target))
     /** what a law gave for its place `i`, of the values `by`; none where they contradict, or its condition is false */
-    def given_(l: Law, i: Int, s: Solver.Found, by: Vector[Found], taken: Set[Set[String]]) = s.args(i) match
+    def given_(l: Law, i: Int, s: Got, by: Vector[Found], taken: Set[Set[String]]) = s.args(i) match
       case Term.Num(q) =>
         val all = l.places.zip(s.args).collect { case (p, Term.Num(v)) => p -> v }
         for
-          at <- together(by.flatMap(_.at) :+ (l.places(i) -> q))
+          at <- together(by.flatMap(_.at) ++ all)
           (when, compared) <- fit(l.by.when, at ++ all)
           // refused in one of its parts, a condition is refused
           if !when.exists(denied)
         yield l.places(i) -> Found(q,
-          ((by.flatMap(_.steps) :+ s"${l.places(i)._1} = ${Term.show(q)} by ${l.name}") ++ compared).distinct,
-          (by.flatMap(_.sources) ++ l.by.from ++
+          ((by.flatMap(_.steps) ++ s.steps :+ s"${l.places(i)._1} = ${Term.show(q)} by ${l.name}") ++
+            compared).distinct,
+          (by.flatMap(_.sources) ++ s.quotes ++ l.by.from ++
             Option.when(s.rounded)(Source("rounded", s"${l.name}, its numbers to a few digits"))).distinct,
           (by.flatMap(_.when) ++ when).distinct, at, taken,
-          by.exists(_.narrow) || Compare.split(l.by.when)._1.nonEmpty)
+          by.exists(_.narrow) || Compare.split(l.by.when)._1.nonEmpty,
+          (by.flatMap(_.because) ++ s.because).distinct)
       case _ => None
+    /** the facts of a law for the values there are: computed, or as they were told, or wanted */
+    def got(l: Law, args: Vector[Term]): Vector[Got] = l.solver match
+      case _: Asked =>
+        val goal = Term.Struct(l.name, l.places.zip(args).map {
+          case ((n, _), _: Term.Var) => Term.Var(s"_$n", 0)
+          case (_, a) => a })
+        facts.get(goal) match
+          case None => wants = wants :+ goal; Vector.empty
+          case Some(reply) =>
+            open = open ++ reply.open
+            reply.known.collect { case World.Known(Term.Struct(_, as), because, quotes, steps, _)
+              if as.size == args.size && as.zip(l.places).forall {
+                case (Term.Num(q), (_, d)) => q.dim == d
+                case _ => false } => Got(as, false, because, quotes, steps) }
+      case s => s.answer(args).toOption.toVector.flatten.map(f => Got(f.args, f.rounded))
     def round(have: Have): Have =
       val renamed = names.flatMap(s => Vector((s.a, s.b), (s.b, s.a)).flatMap((x, y) =>
         have.toVector.filter((q, _) => q._1 == x && spoken((y, q._2))).flatMap { case ((_, d), fs) =>
@@ -104,8 +126,14 @@ final class Joined(val rules: Rules):
             .map(at => (y, d) -> f.copy(at = at, taken = f.taken + Set(x, y),
             steps = f.steps :+ s"$y is taken to be $x", sources = (f.sources ++ s.from).distinct,
             when = (f.when ++ s.when).distinct))) }))
-      val solved = held.flatMap(l => l.places.indices.flatMap { i =>
-        val others = l.places.indices.filter(_ != i).map(l.places)
+      // a formula gives any one of its quantities; what is asked gives all that the question does not
+      def lacks(l: Law): Vector[Vector[Int]] = l.solver match
+        case a: Asked =>
+          val out = l.places.indices.filter(i => !a.needs(l.places(i)._1) && !told.contains(l.places(i))).toVector
+          Vector(out).filter(_.nonEmpty)
+        case _ => l.places.indices.map(Vector(_)).toVector
+      val solved = held.flatMap(l => lacks(l).flatMap { out =>
+        val others = l.places.indices.filterNot(out.contains).map(l.places)
         val ways = others.foldLeft(Vector(Map.empty[(String, Dim), Found]))((ws, p) =>
           ws.flatMap(w => have.getOrElse(p, Vector.empty).map(f => w.updated(p, f))))
         ways.flatMap { w =>
@@ -113,14 +141,15 @@ final class Joined(val rules: Rules):
           val by = w.values.toVector
           val taken = by.flatMap(_.taken).toSet
           if !sound(taken) then Vector.empty
-          else l.solver.answer(args).toOption.toVector.flatten.flatMap(given_(l, i, _, by, taken)) }
+          else got(l, args).flatMap(g => out.flatMap(given_(l, _, g, by, taken))) }
       })
       (renamed ++ solved).foldLeft(have) { case (h, (at, f)) => add(h, at, f) }
     def go(have: Have, left: Int): Have =
       val next = round(have)
       if next == have then have else if left == 0 then { whole = false; have } else go(next, left - 1)
     val all = go(start, rounds)
-    (all.toVector.filter(_._1._1 == target).flatMap(_._2).sortBy(_.steps.size), whole)
+    Joined.Ways(all.toVector.filter(_._1._1 == target).flatMap(_._2).sortBy(_.steps.size), whole, wants.distinct,
+      open.distinct)
 
   /** the names of quantities near in meaning, as `same` on that nearness */
   def nearly(more: Iterable[String], bits: Int): Vector[Same] =
@@ -130,6 +159,8 @@ final class Joined(val rules: Rules):
     }.toVector
 
 object Joined:
+  /** what is found; whether it is all; the goals whose facts are wanted first; what those left open */
+  final case class Ways(found: Vector[Found], whole: Boolean, wants: Vector[Term], open: Vector[String])
   def near(a: Quantity, b: Quantity, by: String = "0.000001"): Boolean =
     val (x, y) = (a.value.toBigDecimal, b.value.toBigDecimal)
     a.dim == b.dim && (x - y).abs <= x.abs.max(y.abs) * BigDecimal(by)
