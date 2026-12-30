@@ -25,6 +25,10 @@ object Reader:
       |  case", "for such forces", "if it is constant"). Then `condition` says the case in full, plain words that can
       |  be asked of any situation, and `words` are the passage's own words that name it, letter for letter. Leave
       |  `only_if` out where the passage names no case.
+      |- `compares`, inside `only_if`: where the case is that one quantity is less or greater than another ("if u is
+      |  much less than c", "at low speeds", "it breaks down near the speed of light"), say so: `quantity` far_below,
+      |  below, above or far_above `than`, both called as in the formulas; else `relation` is none. The speed of light is
+      |  `speed_of_light`.
       |- Names are lowercase English words of the passage, joined by _. Variables begin with a capital letter.
       |- Every variable of a rule's head is also in its body. A body is goals joined by commas; `not goal` denies.
       |- An equality between quantities is a formula, never a rule, also when it is said in words ("the work is the
@@ -62,14 +66,15 @@ object Reader:
   private val units = Vector("1", "m", "m^2", "m^3", "kg", "s", "m/s", "m/s^2", "1/s", "Hz", "N", "N/m", "N*m", "J",
     "W", "Pa", "kg/m^3", "kg*m/s", "kg*m^2", "m^3/s", "K", "J/K", "J/kg", "J/kg/K", "A", "V", "ohm", "C", "V/m", "mol",
     "kg/mol")
-  private val form = "{\"type\":\"array\",\"items\":{\"type\":\"object\"," +
+  private lazy val form = "{\"type\":\"array\",\"items\":{\"type\":\"object\"," +
     "\"properties\":{\"quote\":{\"type\":\"string\"}," +
     "\"kind\":{\"enum\":[\"fact\",\"rule\",\"formula\",\"example\"]},\"sentence\":{\"type\":\"string\"}," +
     "\"values\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}," +
     s"\"unit\":{\"enum\":[${units.map(u => s"\"$u\"").mkString(",")}]}},\"required\":[\"name\",\"unit\"]," +
     "\"additionalProperties\":false}}," +
     "\"only_if\":{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\"}," +
-    "\"words\":{\"type\":\"string\"}},\"required\":[\"condition\",\"words\"],\"additionalProperties\":false}}," +
+    s"\"words\":{\"type\":\"string\"},$compares},\"required\":[\"condition\",\"words\",\"compares\"]," +
+    "\"additionalProperties\":false}}," +
     "\"required\":[\"quote\",\"kind\",\"sentence\",\"values\"],\"additionalProperties\":false}}"
 
   /** the end less the beginning is a change, one quantity under one name however the book writes it */
@@ -106,9 +111,22 @@ object Reader:
       s":- solver(${name(law.takeWhile(_ != '='))}($places), formula(${Term.text(law)}))"
     // the condition and the book's words for it, which the judge looks for in the text
     val only = scala.util.Try(j("only_if")).toOption.collect { case o: Json.Obj => o }
-      .map(o => Compile.condition(o("condition").string.trim.stripSuffix("."), o("words").string.trim))
+      .map(o => compared(o, o("words").string.trim).getOrElse(
+        Compile.condition(o("condition").string.trim.stripSuffix("."), o("words").string.trim)))
       .orElse(asked).fold("")(c => s" when $c")
     s"$text$only @ ${if kind == "example" then kind else "stated"}(${Term.text(j("quote").string)})."
+
+  /** the comparison of a reply, where it makes one */
+  private def compared(j: Json, words: String): Option[Term] =
+    def name(n: String) = n.trim.toLowerCase.replaceAll("[^a-z0-9]+", "_")
+    scala.util.Try {
+      val c = j("compares")
+      (c("relation").string, name(c("quantity").string), name(c("than").string))
+    }.toOption.collect { case (r, a, b) if Compare.names.contains(r) => Compare.said(r, a, b, words) }
+  private val compares = "\"compares\":{\"type\":\"object\",\"properties\":{\"quantity\":{\"type\":\"string\"}," +
+    s"\"relation\":{\"enum\":[${("none" +: Compare.names).map(n => s"\"$n\"").mkString(",")}]}," +
+    "\"than\":{\"type\":\"string\"}},\"required\":[\"quantity\",\"relation\",\"than\"]," +
+    "\"additionalProperties\":false}"
 
   /** the sentences of a reply; one cut off by the limit is lost, and those before it are not */
   def sentences(reply: String): Vector[String] = items(reply).map(sentence(_))
@@ -131,12 +149,18 @@ object Reader:
         s"\n\nThe law `${j("sentence").string}` was read from \"${j("quote").string}\". Does it hold in " +
         "every situation where these quantities are, or only in a case one of the sentences names? `line`: the " +
         "number of that sentence, 0 if it holds always or no sentence names the case. `condition`: the case in full, plain " +
-        "words that can be asked of any situation.\nReply as {\"condition\":\"…\",\"line\":0}."
+        "words that can be asked of any situation. `compares`: where the case is " +
+        "that one quantity is far below, below, above " +
+        "or far above another, those two in the words of the law, the speed of light as `speed_of_light`; else its " +
+        "`relation` is none.\nReply as {\"condition\":\"…\",\"line\":0,\"compares\":{\"quantity\":\"\"," +
+        "\"relation\":\"none\",\"than\":\"\"}}."
       val schema = "{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\"},\"line\":{\"enum\":[" +
-        s"${(0 to lines.size).mkString(",")}]}},\"required\":[\"condition\",\"line\"],\"additionalProperties\":false}"
+        s"${(0 to lines.size).mkString(",")}]},$compares},\"required\":[\"condition\",\"line\",\"compares\"]," +
+        "\"additionalProperties\":false}"
       Llm.complete[R](held(say(text, 200), "case", schema)).map(f => scala.util.Try {
         val r = Json.fromText(f.reply.content)
-        lines.lift(r("line").render.toInt - 1).map(l => Compile.condition(r("condition").string.stripSuffix("."), l))
+        lines.lift(r("line").render.toInt - 1).map(l => compared(r, l).getOrElse(
+          Compile.condition(r("condition").string.stripSuffix("."), l)))
       }.toOption.flatten)
 
   def say(text: String, maxTokens: Int): Ask = Ask(Vector(Json.obj("role" -> Json.Str("user"),

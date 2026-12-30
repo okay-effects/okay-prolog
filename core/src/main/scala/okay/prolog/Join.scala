@@ -1,11 +1,12 @@
 package okay.prolog
 
-import okay.calc.{Dim, Quantity}
+import okay.calc.{Dim, Quantity, Rational}
 
-/** a value found: what it is, by which steps, from which books, on what trust, and under which conditions */
+/** a value found: what it is, by which steps, from which books, on what trust, and under which conditions; `narrow`:
+ * by a law that holds only where a comparison does, as a formula of low speeds */
 final case class Found(value: Quantity, steps: Vector[String] = Vector.empty, sources: Vector[Source] = Vector.empty,
     when: Vector[Term] = Vector.empty, at: Map[(String, Dim), Quantity] = Map.empty,
-    taken: Set[Set[String]] = Set.empty):
+    taken: Set[Set[String]] = Set.empty, narrow: Boolean = false):
   def books: Set[String] = sources.map(_.book).toSet.filter(_.nonEmpty)
 
 /**
@@ -55,21 +56,28 @@ final class Joined(val rules: Rules):
      * what is left to ask, and what was compared. A quantity not known there leaves the condition open: no yes */
     def fit(when: Option[Term], at: Map[(String, Dim), Quantity]): Option[(Vector[Term], Vector[String])] =
       val values = rules.constants ++ at.map { case ((n, _), q) => n -> q }
-      def parts(t: Term): Vector[Term] = t match
-        case Term.Struct(",", Vector(a, b)) => parts(a) ++ parts(b)
-        case _ => Vector(t)
-      val judged = when.toVector.flatMap(parts).map { p =>
-        val put = Declared.measured(p, values.get(_).map(Term.Num(_)))
-        put match
-          case Term.Struct(op, Vector(a, b)) if Solve.comparisons(op) => (put, Solve.compared(op, a, b).toOption, p)
-          case _ => (put, None, p) }
+      val (compares, others) = Compare.split(when)
+      val judged = others.map(p => (p, None, p)) ++ compares.map { p =>
+        Declared.measured(p, values.get(_).map(Term.Num(_))) match
+          case put @ Term.Struct(op, Vector(a, b)) => Solve.compared(op, a, b).toOption match
+            case None => (Compare.asked(p), None, p)
+            case known => (put, known, p)
+          case put => (put, None, p) }
       Option.when(!judged.exists(_._2.contains(false)))(
         (judged.collect { case (put, None, _) => put }, judged.collect { case (put, Some(_), p) => s"$p: $put" }))
     /** a value found again by another way is kept only if it is another value */
     def add(have: Have, at: (String, Dim), f: Found): Have =
       val old = have.getOrElse(at, Vector.empty)
-      if told.contains(at) || old.exists(o => Joined.near(o.value, f.value)) then have
-      else if old.size >= 4 then { whole = false; have }
+      def instead(o: Found) = have.updated(at, old.map(x => if x eq o then f else x))
+      if told.contains(at) then have
+      else old.find(o => Joined.near(o.value, f.value)) match
+        // where two laws agree the simpler one is told, and where they part by little the one that always holds
+        case Some(o) => if f.narrow && !o.narrow then instead(o) else have
+        case None => old.find(o => o.narrow != f.narrow && Joined.near(o.value, f.value, "0.01")) match
+          case Some(o) => if o.narrow then instead(o) else have
+          case None => more(have, at, f, old)
+    def more(have: Have, at: (String, Dim), f: Found, old: Vector[Found]): Have =
+      if old.size >= 4 then { whole = false; have }
       else have.updated(at, old :+ f)
     // the one asked may be known only under another name
     def spoken(q: (String, Dim)) = quantities.contains(q) || (q._1 == target && !quantities.exists(_._1 == target))
@@ -86,7 +94,8 @@ final class Joined(val rules: Rules):
           ((by.flatMap(_.steps) :+ s"${l.places(i)._1} = ${Term.show(q)} by ${l.name}") ++ compared).distinct,
           (by.flatMap(_.sources) ++ l.by.from ++
             Option.when(s.rounded)(Source("rounded", s"${l.name}, its numbers to a few digits"))).distinct,
-          (by.flatMap(_.when) ++ when).distinct, at, taken)
+          (by.flatMap(_.when) ++ when).distinct, at, taken,
+          by.exists(_.narrow) || Compare.split(l.by.when)._1.nonEmpty)
       case _ => None
     def round(have: Have): Have =
       val renamed = names.flatMap(s => Vector((s.a, s.b), (s.b, s.a)).flatMap((x, y) =>
@@ -121,9 +130,9 @@ final class Joined(val rules: Rules):
     }.toVector
 
 object Joined:
-  def near(a: Quantity, b: Quantity): Boolean =
+  def near(a: Quantity, b: Quantity, by: String = "0.000001"): Boolean =
     val (x, y) = (a.value.toBigDecimal, b.value.toBigDecimal)
-    a.dim == b.dim && (x - y).abs <= x.abs.max(y.abs) * BigDecimal("0.000001")
+    a.dim == b.dim && (x - y).abs <= x.abs.max(y.abs) * BigDecimal(by)
 
   /** a condition put into words, for whoever can answer it: a model, a person, a memory */
   def holds(what: String): Term = Term.of("holds", Term.Text(what))
@@ -144,15 +153,52 @@ object Joined:
       case (Some(s), None) if s.kind != "proved" => d.copy(when = Some(holds(applies(d, s))))
       case (Some(s), Some(Term.Struct("holds", Vector(Term.Text(c))))) if !c.startsWith(ofLaw) =>
         d.copy(when = Some(holds(s"${applies(d, s)}$onlyIf$c")))
+      // what is compared is computed; whether the law is of this at all is asked
+      case (Some(s), w: Some[Term]) if s.kind != "proved" && Compare.split(w)._2.isEmpty =>
+        d.copy(when = Compare.all(Compare.split(w)._1 :+ holds(applies(d, s))))
       case _ => d))
     val angles = Joined(r).laws.flatMap(l => l.solver match
       case f: Formula => f.places.collect { case (n, d) if d.isNone &&
         s"(cos|sin)\\($n\\)".r.findFirstIn(s"${f.left} ${f.right}").nonEmpty => n }
       case _ => Vector.empty).distinct.filterNot(n => r.defaults.exists(_.name == n))
-    r.copy(solvers = laws, effects = r.effects.updated(Key("holds", 1), "said"),
+    narrowed(r.copy(solvers = laws, effects = r.effects.updated(Key("holds", 1), "said"),
       defaults = r.defaults ++ angles.map(n => Default(n, Quantity.parse("0").get,
         Some(holds(s"$n is 0, the two directions are one")), None)),
-      same = (r.same.filterNot(s => s.when.nonEmpty && apart(r, s.a, s.b)) ++ changes(r)).distinct)
+      same = (r.same.filterNot(s => s.when.nonEmpty && apart(r, s.a, s.b)) ++ changes(r)).distinct))
+
+  /** ONE BOOK HOLDS A LAW ALWAYS, ANOTHER SAYS WHERE IT ENDS: the same formula has the narrower condition in both. So
+   * what a book of low speeds says of energy is not told of high ones, once a book that knows them is there */
+  def narrowed(r: Rules): Rules =
+    def related(x: String, y: String) = x == y || r.same.exists(s => Set(s.a, s.b) == Set(x, y))
+    val limited = r.solvers.values.toVector.flatMap(d => d.solver match
+      case f: Formula => Some(f -> Compare.split(d.when)._1).filter(_._2.nonEmpty)
+      case _ => None)
+    /** the names of `g` as `f` calls them, if the two are one formula */
+    def one(f: Formula, g: Formula): Option[Map[String, String]] =
+      val calls = g.places.flatMap((n, d) => f.places.filter((m, e) => d == e && related(n, m))
+        .sortBy(_._1 != n).headOption.map(n -> _._1)).toMap
+      Option.when(f.places.size == g.places.size && calls.size == g.places.size &&
+        calls.values.toSet.size == calls.size)(calls).filter { _ =>
+        Vector(3, 5).forall { k =>
+          val (x, dim) = g.places.head
+          def value(n: String, i: Int) = Quantity(Rational(BigInt(k + 2 * i), BigInt(7)),
+            f.places.find(_._1 == n).get._2)
+          val given_ = g.places.tail.zipWithIndex.map { case ((n, _), i) => calls(n) -> value(calls(n), i) }.toMap
+          def at(h: Formula, call: String => String) = h.answer(h.places.map((n, _) =>
+            given_.get(call(n)).fold(Term.Var("X", 0))(Term.Num(_)))).toOption.flatMap(_.headOption)
+            .map(_.args(h.places.indexWhere((n, _) => call(n) == calls(x))))
+          (at(f, identity), at(g, calls)) match
+            case (Some(Term.Num(a)), Some(Term.Num(b))) => a.dim == dim && near(a, b)
+            case _ => false } }
+    r.copy(solvers = r.solvers.map((k, d) => k -> (d.solver match
+      case f: Formula if Compare.split(d.when)._1.isEmpty =>
+        limited.flatMap((g, cs) => one(f, g).map(calls => cs.map(renamed(_, calls)))).headOption
+          .fold(d)(cs => d.copy(when = Compare.all(cs ++ Compare.split(d.when)._2)))
+      case _ => d)))
+  private def renamed(t: Term, calls: Map[String, String]): Term = t match
+    case Term.Struct(n, Vector()) => Term.atom(calls.getOrElse(n, n))
+    case Term.Struct(n, args) => Term.Struct(n, args.map(renamed(_, calls)))
+    case _ => t
 
   /** two quantities of one law are two, and so are all the names either has by `same`: a change in length is not the
    * length it is the difference of, whatever the change is called */

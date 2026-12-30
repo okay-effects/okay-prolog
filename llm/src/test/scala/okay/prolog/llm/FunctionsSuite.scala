@@ -16,6 +16,17 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(Reader.changes("work = energy_final", j.take(2)), ("work = energy_final", j.take(2)))
   }
 
+  test("a law read with a comparison is written as one; with none, its case stays in words") {
+    def read(compares: String) = Reader.sentences("[{\"quote\":\"if u is small, K = m u^(2) / 2\",\"kind\":" +
+      "\"formula\",\"sentence\":\"energy = mass * speed^2 / 2\",\"values\":[{\"name\":\"energy\",\"unit\":\"J\"}," +
+      "{\"name\":\"mass\",\"unit\":\"kg\"},{\"name\":\"speed\",\"unit\":\"m/s\"}],\"only_if\":{\"condition\":" +
+      s"\"the speed is low\",\"words\":\"if u is small\"$compares}}]").head
+    val c = ",\"compares\":{\"quantity\":\"speed\",\"relation\":\"R\",\"than\":\"speed_of_light\"}"
+    assert(read(c.replace("R", "far_below")).contains("when far_below(speed, speed_of_light, \"if u is small\")"))
+    for none <- Vector("", c.replace("R", "none")) do
+      assert(read(none).contains("when holds(\"the speed is low [if u is small]\")"), read(none))
+  }
+
   private val whales = """
     :- solver(speed(v:"m/s", way:"m", time:"s"), formula("v = way / time")) @ proved("speed is way by time").
     :- meaning(whale, "0110").
@@ -157,6 +168,8 @@ class FunctionsSuite extends munit.FunSuite:
     for (a, b) <- Vector("1000 Вт" -> "1000 W", "9,8 м/с²" -> "9.8 m/s^2",
         "36 км/ч" -> "10 m/s", "200 Н/м" -> "200 N/m",
         "3 кг·м²" -> "3 kg*m^2", "10 кН" -> "10000 N", "50 J" -> "50 J", "40 kg·s⁻²" -> "40 kg*s^-2",
+        "3*10^8 m/s" -> "300000000 m/s", "2.5·10⁻³ kg" -> "0.0025 kg", "1.5e3 J" -> "1500 J",
+        "0.5c" -> "149896229 m/s", "5 C" -> "5 C",
         "12 секунд" -> "12 s", "5 joules" -> "5 J", "20 с⁻¹" -> "20 s^-1", "12 Гц" -> "12 Hz") do
       assertEquals(Exam.value(a), okay.calc.Quantity.parse(b), a)
     val reading = "{\"known\":[{\"name\":\"mass\",\"value\":\"5 пудов\"},{\"name\":\"way\",\"value\":\"4 м\"}]," +

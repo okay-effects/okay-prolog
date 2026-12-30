@@ -17,13 +17,19 @@ it has, the program goes on from each. Clauses are only the usual handler.
 | clauses of `p` | a handler written in the language | Horn rules |
 | several solutions | the rest resumed once for each | `Choose` of okay-scala, multi-shot, no replay |
 | failure | not resumed | |
-| a solver | a handler that computes | `:- solver(speed(v:"m/s", …), formula("v = way / time"))` |
+| a solver, `find` too | an effect: its answers are facts on demand | `:- solver(speed(v:"m/s", …), formula("v = way / time"))` |
 | a language model | a handler outside | `llm(Q, A)`, `choose(Q, Options, A)` |
 | memory | a handler outside, with a state | `remember(F)`, `recall(F)`, `forget(F)` |
 | nobody answers | an unhandled effect | **unknown**, which is not "no" |
 
 So a book, a solver, a model and a memory are asked alike, and any may take another's place with no change to the
 program that asks.
+
+**A solver is an effect, and gives facts on demand** (`Solvers`). `speed(V, 36[km], 2[h])` is performed, and
+`speed(5[m/s], 36[km], 2[h])` comes back as if it had always been written: with what it rests on, the book's words, the
+steps, and the goals it holds under (`World.Known`). The engine knows of no formula and no joining of laws, only of
+facts. It asks each fact's conditions as goals, once; those that do not hold it tells to whoever answered, who may know
+another way. So `with(memo, find(…))` keeps what was solved, and a clause of a handler may stand in a law's place.
 
 ```
 book ──Read──▶ sentences ──judge──▶ program (.pl) ──pack──▶ tensors + functions ──▶ Qwen3 / Qwen4

@@ -22,6 +22,8 @@
       unit fits its name, equalities left out are asked about, kinds join by their names (concept §10). Installed.
 - [ ] P10 Relativity: conditions that are computed (`velocity` far less than `speed_of_light`) in place of asked ones;
       Newton's laws and relativity read, joined, examined at the border with the classical laws.
+- [x] P10a A solver is an effect that gives facts on demand (`Solvers`): `formula` and `find` through `World.Perform`,
+      no way of their own in the engine.
 - [ ] P11 Quanta, as far as formulas go: photon energy, de Broglie, photoeffect, hydrogen levels.
 - [ ] P8f A change where the quantity is zero at the end: `change = -1 * quantity`. A value that cannot be negative.
 - [ ] P9b Several books at once, `<model>+physics+chemistry`: their programs joined, their rows added.

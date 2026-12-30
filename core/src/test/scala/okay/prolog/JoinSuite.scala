@@ -239,6 +239,71 @@ class JoinSuite extends munit.FunSuite:
     assertEquals(ask(onTrust, "find(energy, [mass = 2[kg], speed = 1[m/s]], V)").verdict, Verdict.Unknown)
   }
 
+  private val fast = Constants.si ++ rules("""
+    :- effect(holds/1, said).
+    :- solver(kinetic_energy(kinetic_energy:"J", mass:"kg", velocity:"m/s", speed_of_light:"m/s"),
+      formula("kinetic_energy = mass * speed_of_light^2 * (1 / sqrt(1 - velocity^2 / speed_of_light^2) - 1)"))
+      @ proved("K", "R").
+    :- solver(kinetic_energy(kinetic_energy:"J", mass:"kg", velocity:"m/s"),
+      formula("kinetic_energy = 1/2 * mass * velocity^2")) when velocity < 1/10 * speed_of_light
+      @ proved("low", "R").""")
+  private val old = rules(""":- solver(motion(energy_of_motion:"J", mass:"kg", velocity:"m/s"),
+    formula("energy_of_motion = mass * velocity^2 / 2")) @ proved("half", "E").
+    :- same(kinetic_energy, energy_of_motion).""")
+
+  test("a law one book holds always ends where another book says it does") {
+    val r = Joined.narrowed(fast ++ old)
+    assertEquals(r.solvers.values.count(_.when.exists(_.toString.contains("<"))), 2)
+    assertEquals(rules(r.text), r)
+    def speed(v: String) = values(ask(r, s"find(energy_of_motion, [mass = 2[kg], velocity = $v[m/s]], V)"))
+    // far below the border both laws say one thing, and the simple one is told; a little below it, the exact one
+    assertEquals(speed("10"), Set("100[J]"))
+    val middle = ask(r, "find(energy_of_motion, [mass = 2[kg], velocity = 20000000[m/s]], V)")
+    assertEquals(middle.ways.size, 1)
+    assert(!middle.ways.head.steps.exists(_.contains("<")), middle.ways.head.steps.toString)
+    // beyond it only the exact one: with the old book alone the answer was half of light squared
+    assertEquals(ask(r, "find(energy_of_motion, [mass = 2[kg], velocity = 239833966.4[m/s]], V)").ways.size, 1)
+    // another formula is not narrowed
+    val other = Joined.narrowed(fast ++ rules(old.text.replace("/ 2", "/ 3")))
+    assertEquals(other.solvers.values.count(_.when.exists(_.toString.contains("<"))), 1)
+  }
+
+  test("a solver is an effect, its answers facts: a handler of the language stands before it, and may keep them") {
+    val r = b ++ rules("""
+      memo:find(T, K, V) :- (recall(found(T, K, B)) -> V = B ; find(T, K, V), remember(found(T, K, V))).
+      book:motion(E, M, S) :- E = 7[J].
+      :- effect(recall/1, exact). :- effect(remember/1, exact).""")
+    val once = "find(energy, [mass = 2[kg], speed = 10[m/s]], V)"
+    def kept(goal: String) = run(
+      okay.scala3.std.State.run[Worlds.Kept, okay.scala3.std.State % Worlds.Kept, Pure, Answers](
+      Vector.empty)(Solve.ask[okay.scala3.std.State % Worlds.Kept](r, Parse.term(goal).toOption.get)(
+        Worlds.all(Worlds.memory))))
+    val (memory, twice) = kept(s"with(memo, ($once, ${once.replace("V)", "W)")}))")
+    assertEquals(twice.ways.map(w => (w.values("V").toString, w.values("W").toString)),
+      Vector(("100[J]", "100[J]")))
+    assertEquals(memory.size, 1)
+    // the law was joined once: the second time it was a fact
+    assertEquals(twice.ways.head.steps.size, 1)
+    assertEquals(kept(s"$once, ${once.replace("V)", "W)")}")._2.ways.head.steps.size, 2)
+    assertEquals(kept("with(book, motion(V, 2[kg], 10[m/s]))")._2.ways.map(_.values("V").toString), Vector("7[J]"))
+  }
+
+  test("a comparison nobody can compute is asked in words") {
+    val r = Constants.si ++ rules(""":- effect(holds/1, said).
+      :- solver(force(force:"N", mass:"kg", acceleration:"m/s^2"), formula("force = mass * acceleration"))
+        when velocity < 1/10 * speed_of_light @ proved("F = ma").""")
+    val asked = scala.collection.mutable.Buffer.empty[String]
+    val slow = "velocity < 1/10 of speed of light"
+    val goal = "find(force, [mass = 2[kg], acceleration = 3[m/s^2]], V)"
+    assertEquals((values(ask(r, goal, yes = Set(slow), asked = asked += _)), asked.toVector),
+      (Set("6[N]"), Vector(slow)))
+    assertEquals(ask(r, goal).verdict, Verdict.Unknown)
+    // told the speed, nobody is asked
+    val quick = goal.replace("[mass", "[velocity = 200000000[m/s], mass")
+    assertEquals(ask(r, quick, yes = Set(slow), asked = asked += _).verdict, Verdict.Unknown)
+    assertEquals(asked.size, 1)
+  }
+
   test("made ready: laws no example proves, angles and changes get their conditions, in the program's own text") {
     val r = Joined.ready(b ++ rules("""
       :- solver(work(work:"J", force:"N", way:"m", angle:"1"),

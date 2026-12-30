@@ -72,6 +72,35 @@ class CompileSuite extends munit.FunSuite:
       assertEquals(compiled(Vector(law + bad + by), Vector(law + bad + by)).rules.solvers.size, 0, bad)
   }
 
+  test("a comparison the book makes is written by code, if its words say it") {
+    val p = Passage("r",
+      "If the speed is much less than that of light, the energy is half the mass times the speed squared.")
+    val law = """:- solver(energy(energy:"J", mass:"kg", speed:"m/s"),
+      formula("energy = 1/2 * mass * speed^2")) when """
+    val by = """ @ stated("the energy is half the mass times the speed squared")."""
+    def read(c: Term, base: Rules = Constants.si) =
+      run(handle(Compile.book[Read](Vector(p), base, mends = 0), Handler.tail[Read, Pure, Book, Book](pure)(
+        [X] => (op: Read[X]) => op match { case Read.Propose(_, _, _) => Vector(law + c + by) })))
+    val said = "If the speed is much less than that of light"
+    val b = read(Compare.said("far_below", "speed", "speed_of_light", said))
+    assertEquals(b.refused, Vector.empty)
+    assertEquals(b.rules.solvers.values.flatMap(_.when).map(_.toString).toVector,
+      Vector("speed < 1 / 10 * speed_of_light"))
+    // only the constant the law speaks of is kept with it
+    assertEquals(b.rules.defaults.map(_.name), Vector("speed_of_light"))
+    assertEquals(Rules.parse(b.rules.text), Right(b.rules))
+    for (c, base, why) <- Vector(
+        (Compare.said("far_above", "speed", "speed_of_light", "the energy is half the mass"), Constants.si,
+          "do not say"),
+        (Compare.said("far_below", "speed", "speed_of_light", "the speed is much less than sound"), Constants.si,
+          "text"),
+        (Compare.said("far_below", "mass", "speed_of_light", said), Constants.si, "measured differently"),
+        (Compare.said("far_below", "speed", "speed_of_light", said), Rules.none, "no quantity")) do
+      val bad = read(c, base)
+      assertEquals(bad.rules.solvers.size, 0, why)
+      assert(bad.refused.exists(_.why.contains(why)), bad.refused.toString)
+  }
+
   test("a number the words say is in the law") {
     val p = Passage("p", "Kinetic energy is half of the velocity squared times the mass.")
     def kept(formula: String) =

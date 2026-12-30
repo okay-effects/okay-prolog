@@ -118,11 +118,20 @@ object Exam:
     (n, q) => dims.get(n).forall(_.contains(q.dim))
 
   /** a number with its unit as the question's language writes it: `1000 Вт`, `9,8 м/с²`, `40 kg·s⁻²`, `12 секунд` */
-  private[llm] def value(said: String): Option[Quantity] =
+  def value(said: String): Option[Quantity] =
     val latin = raised.replaceAllIn(letters.replaceAllIn(said, m => units.getOrElse(m.matched, m.matched)),
         m => "^" + m.matched.map(c => "-0123456789"("⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c))))
       .replace('·', '*').replace('⋅', '*').replace('×', '*').replaceAll("([0-9]),([0-9])", "$1.$2")
-    Quantity.parse(said).orElse(Quantity.parse(latin))
+    // `1.67*10^-27 kg`, `3·10⁸ m/s`, `3e8 m/s`: written out, so no digit is lost
+    def plain(s: String) = "([0-9]+(?:\\.[0-9]+)?)\\s*(?:\\*\\s*10\\s*\\^\\s*\\(?([+-]?[0-9]+)\\)?|[eE]([+-]?[0-9]+))".r
+      .replaceAllIn(s, m => BigDecimal(s"${m.group(1)}e${Option(m.group(2)).getOrElse(m.group(3))}").bigDecimal
+        .toPlainString)
+    val said_ = plain(latin)
+    // a speed is told in parts of light's: `0.6c`
+    def ofLight = "\\s*([0-9]+(?:\\.[0-9]+)?)\\s*\\*?\\s*(?:c|speed_of_light)\\s*".r.unapplySeq(said_)
+      .flatMap(_.headOption).flatMap(okay.calc.Rational.parse)
+      .flatMap(k => Constants.si.constants.get("speed_of_light").map(c => c.copy(value = c.value * k)))
+    Quantity.parse(said).orElse(Quantity.parse(said_)).orElse(ofLight)
   private val raised = "[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+".r
   private val letters = "[A-Za-zЀ-ӿ]+".r
   private val units = Map("м" -> "m", "км" -> "km", "см" -> "cm", "мм" -> "mm", "кг" -> "kg", "г" -> "g", "т" -> "t",

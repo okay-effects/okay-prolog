@@ -31,10 +31,11 @@ object Compile:
     type Got = (Rules, Vector[(Term, String)], Vector[Refused])
     def one(p: Passage, got: Got, left: Int, before: Vector[Refused]): Got ! R =
       // a quantity has no places: one named already keeps its name
-      val known = (got._1.byKey.keys ++ got._1.solvers.keys ++ Joined(got._1).quantities.map((n, _) => Key(n, 0)))
+      val known = (got._1.byKey.keys ++ got._1.solvers.keys ++ dims(got._1).keys.map(Key(_, 0)))
         .toVector.distinct.sortBy(_.toString)
       perform[Read](Read.Propose(p, known, before)).flatMap { said =>
-        val (bad, good) = said.partitionMap(s => judge(s, p, base).flatMap(agrees(_, got._1)).left.map(Refused(s, _)))
+        val (bad, good) = said.partitionMap(s => judge(s, p, base, dims(got._1))
+          .flatMap(agrees(_, got._1)).left.map(Refused(s, _)))
         val next = good.foldLeft(got) { case ((rules, examples, refused), item) => item match
           case Item.Rule(r) =>
             val fresh = r.copy(clauses = r.clauses.filterNot(c => rules.clauses.exists(_.copy(from = None) ==
@@ -61,6 +62,10 @@ object Compile:
       .filterNot(l => read.exists(q => q.contains(flat(l)) || (q.length >= 5 && flat(l).contains(q))))
       .map(l => Refused(s"law @ stated(${Term.text(l)}).", "nothing was read from this equality"))
 
+  /** the quantities there are, and how each is measured */
+  private def dims(r: Rules): Map[String, okay.calc.Dim] =
+    r.constants.map((n, q) => n -> q.dim) ++ Joined(r).quantities
+
   private enum Item:
     case Rule(rules: Rules)
     case Worked(goal: Term, quote: String)
@@ -73,7 +78,8 @@ object Compile:
 
   /** WHAT THE TEXT ALLOWS: the words quoted are in it, its numbers are the quote's, its names are the passage's, and a
    * clause says nothing of what its body does not find */
-  private def judge(sentence: String, p: Passage, base: Rules): Either[String, Item] =
+  private def judge(sentence: String, p: Passage, base: Rules, before: Map[String, okay.calc.Dim]):
+      Either[String, Item] =
     def check(ok: Boolean, why: => String) = Either.cond(ok, (), why)
     for
       t <- Parse.term(sentence)
@@ -81,13 +87,21 @@ object Compile:
         case Term.Struct("@", Vector(inner, Term.Struct(k @ ("stated" | "example"), Vector(Term.Text(q))))) =>
           Right((inner, k, q))
         case _ => Left("every sentence ends with @ stated(\"the book's words\") or @ example(\"the book's words\")")
-      (whole, kind, quote) = said
+      (proposed, kind, quote) = said
+      // a comparison is written by code, and looked at against the law's own quantities
+      whole <- proposed match
+        case Term.Struct("when", Vector(law, c)) => Compare.read(c, before ++
+            Rules.read(law).toOption.fold(Vector.empty)(Joined(_).quantities)).fold(Right(proposed))(_.flatMap {
+          case (t, words) => check(kind == "stated" && words.length >= 8 && flat(p.text).contains(flat(words)),
+            "the words of its condition are not in the text").map(_ => Term.of("when", law, t)) })
+        case _ => Right(proposed)
       inner <- whole match
         case Term.Struct("when", Vector(s, Term.Struct("holds", Vector(Term.Text(conditioned(_, words)))))) =>
           if kind == "example" then Left("an example has no condition")
           else if flat(words).length < 8 || !flat(p.text).contains(flat(words)) then
             Left("the words of its condition are not in the text")
           else Right(s)
+        case Term.Struct("when", Vector(s, c)) if whole != proposed && Compare.split(Some(c))._2.isEmpty => Right(s)
         case Term.Struct("when", _) => Left("a condition is what must hold, and the passage's words for it")
         case s => Right(s)
       // an equality says much in little
@@ -244,8 +258,16 @@ object Compile:
       if c.body == Term.atom("true") then c else c.copy(from = mark(c.from))),
       solvers = rules.solvers.map((k, d) => k -> d.copy(from = mark(d.from))))
     val asked = (marked.clauses.map(_.body) ++ marked.solvers.values.flatMap(_.when)).flatMap(goals).distinct
-    Book(marked, judged.map(_._1), refused, asked.filterNot(k => Solve.words(k) || marked.byKey.contains(k) ||
+    // of the constants, those a law speaks of
+    val spoken = Joined(marked).quantities.map(_._1).toSet ++ marked.solvers.values.flatMap(_.when).flatMap(atoms)
+    Book(marked.copy(defaults = marked.defaults.filter(d => spoken(d.name))), judged.map(_._1), refused,
+      asked.filterNot(k => Solve.words(k) || marked.byKey.contains(k) ||
       marked.solvers.contains(k) || marked.effects.contains(k)))
+
+  private def atoms(t: Term): Vector[String] = t match
+    case Term.Struct(n, Vector()) => Vector(n)
+    case Term.Struct(_, args) => args.flatMap(atoms)
+    case _ => Vector.empty
 
   /** the goal with one of its values another */
   private def changed(t: Term): Vector[Term] = t match

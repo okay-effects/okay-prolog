@@ -1,0 +1,46 @@
+https://en.wikibooks.org/wiki/Special_Relativity/Dynamics
+Special Relativity/Dynamics - Wikibooks, open books for an open world
+2026-12-30
+
+# Special Relativity/Dynamics - Wikibooks, open books for an open world
+From Wikibooks, open books for an open world
+< Special Relativity
+Special Relativity
+
+
+# Momentum
+The blue ball is at rest so its mass is sometimes known as its rest mass, and is given the symbol m . As the balls were identical at the start of the boost the mass of the red ball is the mass that a blue ball would have if it were in motion relative to an observer; this mass is sometimes known as the relativistic mass symbolised by M . These terms are now infrequently used in modern physics, as will be explained at the end of this section. The discussion given above was related to the relative motions of the blue and red balls, as a result u_xR corresponds to the speed of the moving ball relative to an observer who is stationary with respect to the blue ball. These considerations mean that the relativistic mass is given by:
+M = (m)/(sqrt(1 - u^(2) / c^(2)))
+The relativistic momentum is given by the product of the relativistic mass and the velocity 𝐩 = M 𝐮 .
+The overall expression for momentum in terms of rest mass is:
+𝐩 = (m 𝐮)/(sqrt(1 - u^(2) / c^(2)))
+and the components of the momentum are:
+p_x = (m u_x)/(sqrt(1 - u^(2) / c^(2)))
+p_y = (m u_y)/(sqrt(1 - u^(2) / c^(2)))
+p_z = (m u_z)/(sqrt(1 - u^(2) / c^(2)))
+So the components of the momentum depend upon the appropriate velocity component and the speed.
+Since the factor with the square root is cumbersome to write, the following abbreviation is often used, called the Lorentz gamma factor:
+γ = (1)/(sqrt(1 - u^(2) / c^(2)))
+The expression for the momentum then reads 𝐩 = m γ 𝐮 .
+It can be seen from the discussion above that we can write the momentum of an object moving with velocity 𝐮 as the product of a function M ( u ) of the speed u and the velocity 𝐮 :
+M ( u ) 𝐮
+The function M ( u ) must reduce to the object's mass m at small speeds, in particular when the object is at rest M ( 0 ) = m .
+There is a debate about the usage of the term "mass" in relativity theory. If inertial mass is defined in terms of momentum then it does indeed vary as M = γ m for a single particle that has rest mass, furthermore, as will be shown below the energy of a particle that has a rest mass is given by E = M c^(2) . Prior to the debate about nomenclature the function M ( u ) , or the relation M = γ m , used to be called 'relativistic mass', and its value in the frame of the particle was referred to as the 'rest mass' or 'invariant mass'. The relativistic mass, M = γ m , would increase with velocity. Both terms are now largely obsolete: the 'rest mass' is today simply called the mass, and the 'relativistic mass' is often no longer used since, as will be seen in the discussion of energy below, it is identical to the energy but for the units.
+
+
+# Energy
+Kinetic energy (K) is the energy used to move a body from a velocity of 0 to a velocity 𝐮 . Restricting the motion to one dimension:
+and hence:
+K = γ m c^(2) - m c^(2)
+The amount γ m c^(2) is known as the total energy of the particle. The amount m c^(2) is known as the rest energy of the particle. If the total energy of the particle is given the symbol E :
+E = γ m c^(2) = m c^(2) + K
+So it can be seen that m c^(2) is the energy of a mass that is stationary. This energy is known as mass energy.
+The Newtonian approximation for kinetic energy can be derived by using the binomial theorem to expand γ = ( 1 - u^(2) / c^(2) )^(- (1)/(2)) .
+The binomial expansion is:
+( a + x )^(n) = a^(n) + n a^(n - 1) x + (n ( n - 1 ))/(2 !) a^(n - 2) x^(2) ....
+So expanding ( 1 - u^(2) / c^(2) )^(- (1)/(2)) :
+K = (1)/(2) m u^(2) + (3 m u^(4))/(8 c^(2)) + (5 m u^(6))/(16 c^(4)) + ...
+So if u is much less than c :
+K = (1)/(2) m u^(2)
+which is the Newtonian approximation for low velocities.
+

@@ -1,0 +1,38 @@
+https://en.wikibooks.org/wiki/Physics_Study_Guide/Linear_motion
+Physics Study Guide/Linear motion - Wikibooks, open books for an open world
+2026-12-30
+
+# Physics Study Guide/Linear motion - Wikibooks, open books for an open world
+From Wikibooks, open books for an open world
+< Physics Study Guide
+Kinematics is the description of motion. The motion of a point particle is fully described using three terms - position, velocity, and acceleration. For real objects (which are not mathematical points), translational kinematics describes the motion of an object's center of mass through space, while angular kinematics describes how an object rotates about its centre of mass. In this section, we focus only on translational kinematics. Position, displacement, velocity, and acceleration are defined as follows.
+
+
+# Equations of motion (constant acceleration)
+A particle is said to move with constant acceleration if its velocity changes by equal amounts in equal intervals of time, no matter how small the intervals may be
+(d a)/(d t) = 0 (m)/(s^(3)) |
+Since acceleration is a vector, constant acceleration means that both direction and magnitude of this vector don't change during the motion. This means that average and instantaneous acceleration are equal. We can use that to derive an equation for velocity as a function of time by integrating the constant acceleration.
+𝒗 ( t ) = 𝒗 ( 0 ) + ∫ 𝒂 d t |
+Giving the following equation for velocity as a function of time.
+𝒗 ( t ) = 𝒗_0 + 𝒂 t |
+To derive the equation for position we simply integrate the equation for velocity.
+𝒙 ( t ) = 𝒙 ( 0 ) + ∫ 𝒗 ( t ) d t |
+Integrating again gives the equation for position.
+𝒙 ( t ) = 𝒙_0 + 𝒗_0 t + (1)/(2) 𝒂 t^(2) |
+The following are the equations of motion:
+Equations of Motion
+Equation | Description |
+x = x_0 + v_0 t + (a t^(2))/(2) | Position as a function of time |
+v = v_0 + a t | Velocity as a function of time |
+The following equations can be derived from the two equations above by combining them and eliminating variables.
+v^(2) = v_0^(2) + 2 a ⋅ ( x - x_0 ) | Eliminating time (very useful, see the section on Energy) |
+x = x_0 + (v_0 t + v t)/(2) | Eliminating acceleration |
+Symbols
+Symbol | Description |
+v | velocity (at time t) |
+v_0 | initial velocity |
+a | (constant) acceleration |
+t | time (taken during the motion) |
+x | position (at time t) |
+x_0 | initial position |
+

@@ -10,13 +10,17 @@ final case class Assumption(kind: String, what: String):
   override def toString: String = s"$kind: $what"
 
 /** THE ONE EFFECT OF THE LANGUAGE: a goal nobody inside answers is asked of the world, with what it rests on so far.
- * A handler gives every answer it has; the program goes on from each. A model, a memory, a page, a person: all this */
+ * A handler gives every answer it has; the program goes on from each. A solver, a model, a memory, a page, a person:
+ * all this. `denied`: conditions that were asked and do not hold; `bits`: how near a meaning will do */
 enum World[X]:
-  case Perform(goal: Term, because: Vector[Assumption]) extends World[World.Reply]
+  case Perform(goal: Term, because: Vector[Assumption], denied: Set[Term] = Set.empty, bits: Option[Int] = None)
+    extends World[World.Reply]
 
 object World:
-  /** what the goal is, its blanks filled, and what that rests on */
-  final case class Known(goal: Term, because: Vector[Assumption] = Vector.empty)
+  /** A FACT ON DEMAND: the goal with its blanks filled, what that rests on, the words of books it was read from, the
+   * steps to it, and the goals that must hold for it to be used */
+  final case class Known(goal: Term, because: Vector[Assumption] = Vector.empty, quotes: Vector[Source] = Vector.empty,
+    steps: Vector[String] = Vector.empty, when: Vector[Term] = Vector.empty)
   /** `open`: why there may be more, or why nothing can be said — which is not the same as "no" */
   final case class Reply(known: Vector[Known], open: Option[String] = None)
   object Reply:
@@ -59,13 +63,14 @@ object Solve:
   /** THE GOAL ASKED OF THE PROGRAM, its operations answered by `world`, whose own effects are `Rest` */
   def ask[Rest[_]](rules: Rules, goal: Term, steps: Int = 100000, bits: Int = 8)(
       world: (Term, Vector[Assumption]) => World.Reply ! Rest): Answers ! Rest =
+    val solvers = Solvers.of(rules)
     val start = Way(Map.empty, Vector.empty, Vector.empty)
     val search = Engine(rules, bits).solve(List(Goal(goal, Nil, None)), start)
     val counted: (Seen, List[Way]) ! World =
       State.run[Seen, Outside, World, List[Way]](Seen(1, steps, Vector.empty))(Choose.all[Search, Outside, Way](search))
     handle(counted.into[Rest + World], Handler.general[World, Rest, (Seen, List[Way]), (Seen, List[Way])](pure)(
       [X] => (op: World[X], k: X => (Seen, List[Way]) ! Rest) => op match
-        case World.Perform(g, because) => world(g, because).flatMap(k)))
+        case asked: World.Perform => solvers.lift(asked).fold(world(asked.goal, asked.because))(pure(_)).flatMap(k)))
       .map { (seen, ways) =>
         val named = goal.vars.filterNot(_.name.startsWith("_"))
         Answers(ways.toVector.map(w =>
@@ -142,7 +147,6 @@ object Solve:
         else State.put[Seen, Search](s.copy(steps = s.steps - 1)).flatMap(_ => step(goal, rest, way)))
     private val outOfSteps = "the steps allowed ran out"
 
-    private def on(first: List[Goal], w: Option[Way], rest: List[Goal]): Way ! Search = on(w, first ++ rest)
     private def on(w: Option[Way], rest: List[Goal]): Way ! Search = w.fold(none)(solve(rest, _))
 
     /** a search within the search; what it left open is counted apart */
@@ -201,76 +205,24 @@ object Solve:
         case Term.Struct(op, Vector(a, b)) if comparisons(op) => compared(op, a, b, fill(_, way.values)) match
           case Left(why) => open(why)
           case Right(holds) => if holds then solve(rest, way) else none
-        case Term.Struct("find", Vector(t, known, v)) =>
-          sought(fill(t, way.values), fill(known, way.values)) match
-            case Left(why) => open(why)
-            case Right((target, have)) => finding(target, have, v, goal, rest, way)
         case s: Term.Struct => called(s, goal, rest, way)
         case other => open(s"$other is not a goal")
 
-    private def sought(t: Term, known: Term): Either[String, (String, Map[String, Quantity])] = t match
-      case Term.Struct(target, Vector()) =>
-        val given_ = Term.elements(known).toRight(s"find wants a whole list of what is known, found $known")
-        given_.flatMap(_.foldLeft[Either[String, Map[String, Quantity]]](Right(Map.empty))((acc, k) =>
-          acc.flatMap(all => k match
-            case Term.Struct("=", Vector(Term.Struct(n, Vector()), Term.Num(q))) =>
-              if all.get(n).exists(_ != q) then Left(s"$n is given twice") else Right(all.updated(n, q))
-            case other => Left(s"quantity = value was expected, found $other")))).map(target -> _)
-      case other => Left(s"find wants the name of a quantity, found $other")
-
-    /** `find(Target, Known, Value)`: THE LAWS JOINED (`Joined`). The conditions its ways stand on are asked as goals,
-     * by the handlers around it, each once; the ways that need one that does not hold are left, and others looked for.
-     * That no way is found is no "no": the quantity has a value, the program does not tell it */
-    private def finding(target: String, known: Map[String, Quantity], v: Term, goal: Goal, rest: List[Goal],
-        way: Way): Way ! Search =
-      val nearly = goal.bits.fold(Vector.empty[Same])(rules.joined.nearly(target +: known.keys.toVector, _))
-      def go(held: Map[Term, Way], denied: Set[Term]): Way ! Search =
-        val (found, whole) = rules.joined.ways(target, known, denied, nearly)
-        found.flatMap(_.when).distinct.find(!held.contains(_)) match
-          case Some(c) => seen.flatMap(before => firstOf(Goal(c, goal.within, None), way).flatMap {
-            case (Some(w), _) => settled(before).flatMap(_ => go(held.updated(c, w), denied))
-            case (None, _) => go(held, denied + c) })
-          case None =>
-            val from = if known.isEmpty then "nothing" else known.keys.toVector.sorted.mkString(", ")
-            val more = if found.isEmpty then note(s"$target is not found from $from")
-              else if whole then unit[Search] else note(s"there may be more ways to $target")
-            more.flatMap(_ => Choose.among[Found, Search](found.toList)).flatMap { f =>
-              val on = f.when.map(held).foldLeft(way)((w, c) =>
-                w.assuming(c.because).copy(quotes = (w.quotes ++ c.quotes).distinct))
-              val by = f.sources.foldLeft(on.copy(steps = on.steps ++ f.steps))((w, s) =>
-                if s.kind == "rounded" || s.kind == "near" then w.assuming(Vector(Assumption(s.kind, s.quote)))
-                else w.using(Some(s)))
-              walk(v, way.values) match
-                // asked of a value: it is the one found, to a few digits
-                case Term.Num(q) if q != f.value => if !close(q, f.value) then none
-                  else solve(rest, by.assuming(Vector(Assumption("rounded", s"$target, its numbers to a few digits"))))
-                case x => unify(x, Term.Num(f.value), by, None).fold(none)(solve(rest, _)) }
-      go(Map.empty, Set.empty)
-    private def close(a: Quantity, b: Quantity): Boolean = a.dim == b.dim &&
-      (a.value - b.value).toBigDecimal.abs <= b.value.toBigDecimal.abs * BigDecimal("0.005")
-
-    /** WHO ANSWERS: the nearest handler around the goal that has it; else the world, if it is an effect; else a
-     * solver; else the program's clauses. Nobody: that is not a no */
+    /** WHO ANSWERS: the nearest handler around the goal that has it; else, if it is an effect, whoever performs it,
+     * a solver as well; else the program's clauses. Nobody: that is not a no */
     private def called(s: Term.Struct, goal: Goal, rest: List[Goal], way: Way): Way ! Search =
       val key = Key(s.name, s.args.size)
       val around = goal.within.dropWhile(h => !rules.handlers(h).exists(_.key == key))
       around match
         // a handler's clauses ask what is outside it
         case h :: outside => clauses(rules.handlers(h).filter(_.key == key), s, outside, goal.bits, rest, way)
-        case Nil => rules.effects.get(key) match
-          case Some(trust) => world(s, trust, rest, way)
-          case None => rules.solvers.get(key) match
-            case Some(d) => d.solver.answer(s.args.map(fill(_, way.values))) match
-              case Left(why) => open(s"${s.name}: $why")
-              case Right(found) => Choose.among[Solver.Found, Search](found.toList).flatMap(f =>
-                on(d.at(f.args, rules.constants).when.toList.map(Goal(_, goal.within, None)),
-                  unify(s, Term.Struct(s.name, f.args), way.using(d.from).assuming(Option.when(f.rounded)(
-                  Assumption("rounded", s"${s.name}, its numbers to a few digits")).toVector), None), rest))
-            case None =>
-              val near = goal.bits.fold(rules.byKey.getOrElse(key, Vector.empty))(n =>
-                rules.byArity.getOrElse(key.arity, Vector.empty).filter(c =>
-                  c.head.name == s.name || rules.meanings.near(c.head.name, s.name, n)))
-              if near.isEmpty then open(s"nobody answers $key") else clauses(near, s, goal.within, goal.bits, rest, way)
+        case Nil => rules.effects.get(key).orElse(Option.when(Solvers.has(rules, key))("exact")) match
+          case Some(trust) => performed(s, trust, goal, rest, way)
+          case None =>
+            val near = goal.bits.fold(rules.byKey.getOrElse(key, Vector.empty))(n =>
+              rules.byArity.getOrElse(key.arity, Vector.empty).filter(c =>
+                c.head.name == s.name || rules.meanings.near(c.head.name, s.name, n)))
+            if near.isEmpty then open(s"nobody answers $key") else clauses(near, s, goal.within, goal.bits, rest, way)
 
     private def clauses(cs: Vector[Clause], s: Term, within: List[String], bits: Option[Int], rest: List[Goal],
         way: Way): Way ! Search =
@@ -280,13 +232,27 @@ object Solve:
           // nearness is asked of this goal, not of what its clause asks in its turn
           case Some(w) => solve(Goal(c.body.renamed(n), within, None) :: rest, w.using(c.from))))
 
-    private def world(s: Term, trust: String, rest: List[Goal], way: Way): Way ! Search =
+    /** AN OPERATION PERFORMED, whoever answers it: a solver, a model, a memory. Its answers are facts on demand, and
+     * the program goes on from each. A fact that holds under conditions is used where they do: each is asked as a goal,
+     * once; those that do not hold are told to whoever answered, who may know another way */
+    private def performed(s: Term, trust: String, goal: Goal, rest: List[Goal], way: Way): Way ! Search =
       val asked = fill(s, way.values)
-      perform[World](World.Perform(asked, way.because)).flatMap(reply =>
-        reply.open.fold(unit[Search])(note).flatMap(_ =>
-          Choose.among[World.Known, Search](reply.known.toList).flatMap(k => fresh.flatMap(n =>
-            unify(asked, k.goal.renamed(n), way.assuming(k.because), None) match
-              case None => none
-              case Some(w) => solve(rest, if trust == "exact" then w
-                else w.assuming(Vector(Assumption(trust, fill(asked, w.values).toString))))))))
-
+      def ask(held: Map[Term, Way], denied: Set[Term]): Way ! Search =
+        perform[World](World.Perform(asked, way.because, denied, goal.bits)).flatMap(reply =>
+          settle(reply.copy(known = reply.known.filterNot(_.when.exists(denied))), held, denied))
+      def settle(reply: World.Reply, held: Map[Term, Way], denied: Set[Term]): Way ! Search =
+        reply.known.flatMap(_.when).find(!held.contains(_)) match
+          case Some(c) => seen.flatMap(before => firstOf(Goal(c, goal.within, None), way).flatMap {
+            case (Some(w), _) => settled(before).flatMap(_ => settle(reply, held.updated(c, w), denied))
+            case (None, _) => ask(held, denied + c) })
+          case None => reply.open.fold(unit[Search])(note).flatMap(_ =>
+            Choose.among[World.Known, Search](reply.known.toList).flatMap(k => fresh.flatMap { n =>
+              val on = k.when.map(held).foldLeft(way)((w, c) =>
+                w.assuming(c.because).copy(quotes = (w.quotes ++ c.quotes).distinct))
+              val by = k.quotes.foldLeft(on.copy(steps = on.steps ++ k.steps))((w, q) =>
+                w.using(Some(q))).assuming(k.because)
+              unify(asked, k.goal.renamed(n), by, None) match
+                case None => none
+                case Some(w) => solve(rest, if trust == "exact" then w
+                  else w.assuming(Vector(Assumption(trust, fill(asked, w.values).toString)))) }))
+      ask(Map.empty, Set.empty)

@@ -1,0 +1,56 @@
+package okay.prolog
+
+import okay.calc.{Dim, Quantity, Rational, Units}
+
+/** A CONDITION THAT COMPARES QUANTITIES as a book says it, "if u is much less than c": who reads chooses the two
+ * quantities and one of these words, and the comparison is written by code. The words must be the book's */
+object Compare:
+  /** what is "much less" when it is computed: less than a tenth. There what a formula of low speeds leaves out is under
+   * one part in a hundred */
+  private final case class Relation(op: String, times: String, words: Vector[String])
+  private val far = Vector("much", "far", "low", "slow", "small", "negligib", "near", "close", "≪", "<<")
+  private val relations: Map[String, Relation] = Map(
+    "far_below" -> Relation("<", "1/10 * ", far),
+    "below" -> Relation("<", "", Vector("less", "below", "under", "small", "slower", "low", "<")),
+    "above" -> Relation(">", "", Vector("greater", "more", "above", "over", "large", "exceed", "faster", "high", ">")),
+    "far_above" -> Relation(">", "10 * ", Vector("much", "far", "high", "large", "≫", ">>")))
+  val names: Vector[String] = Vector("far_below", "below", "above", "far_above")
+
+  /** as it is proposed: the relation, its two quantities, the book's words */
+  def said(relation: String, what: String, than: String, words: String): Term =
+    Term.Struct(relation, Vector(Term.atom(what), Term.atom(than), Term.Text(words)))
+
+  /** the comparison, if the words quoted say one and the two quantities are measured alike; `dims`: those known */
+  def read(t: Term, dims: Map[String, Dim]): Option[Either[String, (Term, String)]] = t match
+    case Term.Struct(r, Vector(Term.Struct(a, Vector()), Term.Struct(b, Vector()), Term.Text(words)))
+        if relations.contains(r) =>
+      val Relation(op, times, by) = relations(r)
+      Some(
+        if a == b then Left("a quantity is not compared with itself")
+        else if !by.exists(words.toLowerCase.contains) then
+          Left(s"the words of its condition do not say that $a is ${r.replace('_', ' ')} $b")
+        else if !dims.contains(b) then Left(s"'$b' is no quantity named already")
+        else if dims.get(a).exists(_ != dims(b)) then Left(s"'$a' and '$b' are measured differently")
+        else Parse.term(s"$a $op $times$b").map(_ -> words))
+    case _ => None
+
+  /** the parts of a condition that compare, and the others */
+  def split(when: Option[Term]): (Vector[Term], Vector[Term]) =
+    def parts(t: Term): Vector[Term] = t match
+      case Term.Struct(",", Vector(a, b)) => parts(a) ++ parts(b)
+      case _ => Vector(t)
+    when.toVector.flatMap(parts).partition {
+      case Term.Struct(op, Vector(_, _)) => Solve.comparisons(op)
+      case _ => false }
+  def all(parts: Vector[Term]): Option[Term] = parts.reduceRightOption((a, b) => Term.of(",", a, b))
+  /** a comparison nobody can compute is asked in words */
+  def asked(t: Term): Term = Joined.holds(t.toString.replace("1 / 10 * ", "1/10 of ").replace('_', ' '))
+
+/** THE CONSTANTS THE UNITS ARE DEFINED BY: exact, and in no book's keeping */
+object Constants:
+  val si: Rules = Rules.none.copy(defaults = Vector(
+    ("speed_of_light", Rational(BigInt(299792458)), "m/s", "the metre is defined by it"),
+    ("planck_constant", Rational(BigInt(662607015), BigInt(10).pow(42)), "J*s", "the kilogram is defined by it"),
+    ("elementary_charge", Rational(BigInt(1602176634), BigInt(10).pow(28)), "C", "the ampere is defined by it"))
+    .map((name, value, unit, why) => Default(name, Quantity(value, Units.parse(unit).get.dim), None,
+      Some(Source("said", why, "SI")))))

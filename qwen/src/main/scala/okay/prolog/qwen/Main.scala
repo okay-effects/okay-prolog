@@ -27,7 +27,7 @@ object Main:
     case Vector("compile", file, out) =>
       val passages = Files.readString(Path.of(file)).split("\n\\s*\n").toVector.map(_.trim).filter(_.nonEmpty)
         .zipWithIndex.map((t, i) => Passage(s"$file, ${i + 1}", t))
-      val book = run(Llm.on(model)(Reader.by[Llm + Read, Llm, Book](Compile.book[Llm + Read](passages))))
+      val book = run(Llm.on(model)(Reader.by[Llm + Read, Llm, Book](Compile.book[Llm + Read](passages, Constants.si))))
       println(book.text)
       book.refused.foreach(r => println(s"% refused (${r.why}): ${r.sentence}"))
       Files.createDirectories(Path.of(out))
@@ -39,7 +39,7 @@ object Main:
         .map(t => t.split("\nRetrieved from")(0)).filter(_.length > 30).map(Passage(book, _))
       // each reading loses something else, and the judge keeps the wrong out: read `READS` times, all kept
       val all = Vector.fill(env("READS", "2").toInt)(passages).flatten
-      val made = run(Llm.on(model)(Reader.by[Llm + Read, Llm, Book](Compile.book[Llm + Read](all))))
+      val made = run(Llm.on(model)(Reader.by[Llm + Read, Llm, Book](Compile.book[Llm + Read](all, Constants.si))))
       Files.writeString(Path.of(out), made.text + made.refused.map(r =>
         s"% refused (${r.why}): ${r.sentence.replace("\n", " ")}\n").mkString)
     case Vector("join", a, b, out) =>
@@ -122,7 +122,7 @@ object Main:
       runs.foldLeft(none) { case ((done, before), (name, program)) =>
         val (told, answers) = run(Llm.on(model)(Exam.answer(program, r, q(2), before)))
         val values = answers.ways.map(_.values("Value")).collect { case Term.Num(v) => v }
-        val right = okay.calc.Quantity.parse(q(1))
+        val right = Exam.value(q(1))
         def is(x: okay.calc.Quantity, y: okay.calc.Quantity) = x.dim == y.dim &&
           (x.value - y.value).toBigDecimal.abs <= x.value.toBigDecimal.abs * BigDecimal("0.01")
         val mark = if values.isEmpty then "none" else if values.size > 1 then
