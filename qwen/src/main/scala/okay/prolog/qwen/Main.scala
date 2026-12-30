@@ -35,8 +35,7 @@ object Main:
       pack(book.rules, out)
     case Vector("read", file, out) =>
       val book = Path.of(file).getFileName.toString.takeWhile(_ != '.')
-      val passages = ("\n" + Files.readString(Path.of(file))).split("\n# ").toVector.drop(2)
-        .map(t => t.split("\nRetrieved from")(0)).filter(_.length > 30).map(Passage(book, _))
+      val passages = Compile.sections(Files.readString(Path.of(file))).map(Passage(book, _))
       // each reading loses something else, and the judge keeps the wrong out: read `READS` times, all kept
       val all = Vector.fill(env("READS", "2").toInt)(passages).flatten
       val made = run(Llm.on(model)(Reader.by[Llm + Read, Llm, Book](Compile.book[Llm + Read](all, Constants.si))))

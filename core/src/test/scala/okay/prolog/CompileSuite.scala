@@ -221,6 +221,16 @@ class CompileSuite extends munit.FunSuite:
     assertEquals(read(Vector.empty)._1.refused.map(_.why).distinct, Vector("nothing was read from this equality"))
   }
 
+  test("a page is cut at its headings; a law under the title is not lost, what the site says of itself is") {
+    val page = "https://x\nT\n2026\n\n# Force - Wikibooks, open books for an open world\nFrom Wikibooks, open " +
+      "books for an open world\n< Physics\nForce is equal to mass times acceleration.\n\n# Units\n" +
+      "The newton is the unit of force."
+    assertEquals(Compile.sections(page), Vector("Force is equal to mass times acceleration.",
+      "Units\nThe newton is the unit of force."))
+    assertEquals(Compile.sections("https://x\n\n\n\n# The photon\nThe energy of a photon is h f, E = h f"),
+      Vector("The photon\nThe energy of a photon is h f, E = h f"))
+  }
+
   test("a worked calculation is not asked about as a law nobody read") {
     val p = Passage("atom", "E = -R h c / n^(2)\nE = -(7.27 × 10^(-27) J s) (3 × 10^8 m/s) / 9\nE = -2.42 × 10^(-19) J")
     val b = run(handle(Compile.book[Read](Vector(p)), Handler.tail[Read, Pure, Book, Book](pure)([X] => (op: Read[X]) =>

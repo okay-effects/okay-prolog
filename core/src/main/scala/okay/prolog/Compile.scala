@@ -22,6 +22,12 @@ final case class Book(rules: Rules, examples: Vector[Example], refused: Vector[R
     holes.map(k => s"% asked, and answered by nobody here: $k\n").mkString
 
 object Compile:
+  /** a saved page cut at its headings `# …`; what the site says of itself is left out, and not the text beside it:
+   * a law may stand right under the title */
+  def sections(page: String): Vector[String] = ("\n" + page).split("\n# ").toVector.drop(1)
+    .map(_.split("\nRetrieved from")(0).linesIterator.filterNot(l =>
+      l.contains("open books for an open world") || l.startsWith("< ")).mkString("\n").trim).filter(_.length > 30)
+
   /** a law's own condition as the book says it: what must hold, in words that can be asked, and the book's words */
   def condition(what: String, words: String): Term = Joined.holds(s"$what [$words]")
   private val conditioned = """(?s)(.*\S)\s*\[(.*)\]""".r

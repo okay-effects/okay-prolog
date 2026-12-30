@@ -168,6 +168,14 @@ class FunctionsSuite extends munit.FunSuite:
       "\"r_constant = 1.1[1/m]\",\"values\":[]}]").head.contains("1.1[m^-1]"))
   }
 
+  test("a constant is not called a constant twice") {
+    val law = Reader.sentences("[{\"quote\":\"E = h c / l\",\"kind\":\"formula\",\"sentence\":\"energy = " +
+      "planck_constant_constant * speed_of_light_constant / wavelength\",\"values\":[{\"name\":\"energy\",\"unit\":" +
+      "\"J\"},{\"name\":\"planck_constant_constant\",\"unit\":\"J*s\"},{\"name\":\"speed_of_light_constant\"," +
+      "\"unit\":\"m/s\"},{\"name\":\"wavelength\",\"unit\":\"m\"}]}]").head
+    assert(law.contains("planck_constant:\"J*s\", speed_of_light:\"m/s\"") && !law.contains("t_constant"), law)
+  }
+
   test("a number is written for a person: six digits, a power of ten") {
     def of(s: String) = Functions.written(Parse.term(s).toOption.collect { case Term.Num(q) => q }.get)
     assertEquals(of("4[m/s]"), "4 m/s")

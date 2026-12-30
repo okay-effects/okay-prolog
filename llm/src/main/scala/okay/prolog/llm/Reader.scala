@@ -42,8 +42,8 @@ object Reader:
       |- A velocity and its size, the speed, are one quantity here: call both velocity.
       |- Only numbers: no vectors, integrals or derivatives. Of a formula with them, take the plain case the passage
       |  gives: a rate is one quantity divided by the time.
-      |- A constant whose value the passage gives is a fact, an equality with its number: `name_of_the_constant =
-      |  number[unit]`, its name ending with _constant. The formulas call it by this name.
+      |- A constant whose value the passage gives is a fact, an equality with its number: `rydberg_constant =
+      |  number[unit]`. The formulas call it by the same name. Planck's is `planck_constant`.
       |- A number with a unit is 36[km], with a power of ten 6.0e-8[m]. Never compute: the numbers are the passage's.
       |- A worked example, or a conclusion the passage draws from its rules, is an example: the goal with the book's
       |  answer in it, nothing left to find, its quote other words than the rule's.
@@ -67,6 +67,9 @@ object Reader:
   def held(ask: Ask, name: String, schema: String): Ask = ask.copy(format = Some(Json.obj(
     "type" -> Json.Str("json_schema"), "json_schema" -> Json.obj("name" -> Json.Str(name),
       "schema" -> Json.fromText(schema)))))
+  /** `planck_constant_constant`, `speed_of_light_constant`: what is one is not called so twice */
+  private def once(s: String): String =
+    "\\b([a-z_]*constant[a-z_]*|speed_of_light|elementary_charge)_constant\\b".r.replaceAllIn(s, "$1")
   /** `1/m` as the units' own language has it: `m^-1` */
   private[llm] def per(unit: String): String = "^1/([A-Za-z]+)$".r.replaceAllIn(unit, "$1^-1")
   private[llm] def offered: Vector[String] = units.map(per)
@@ -99,10 +102,10 @@ object Reader:
 
   /** the language's own form is written by code: a model that knows the formula loses it in the brackets */
   private def sentence(j: Json, asked: Option[Term] = None, ends: Option[Term] = None): String =
-    val said = j("sentence").string.trim.stripSuffix(".")
+    val said = once(j("sentence").string.trim.stripSuffix("."))
     val kind = j("kind").string
     val text = if kind != "formula" then "\\[1/([A-Za-z]+)\\]".r.replaceAllIn(said, "[$1^-1]") else
-      val named = j("values").list.toVector.map(v => v("name").string.trim -> per(v("unit").string.trim))
+      val named = j("values").list.toVector.map(v => once(v("name").string.trim) -> per(v("unit").string.trim))
       // the size of a velocity beside it in one law is no other quantity
       def sized(n: String) = if named.exists((m, _) => m != n && m == Joined.size(n)) then Joined.size(n) else n
       val listed = named.map((n, u) => sized(n) -> u).distinct
