@@ -68,11 +68,14 @@ final class Joined(val rules: Rules):
         def of(n: String) = values.get(n).orElse(values.find((k, _) => Joined.size(k) == Joined.size(n)).map(_._2))
         Declared.measured(p, of(_).map(Term.Num(_))) match
           case put @ Term.Struct(op, Vector(a, b)) => Solve.compared(op, a, b).toOption match
+            // that is asked with the law's own words
+            case None if Compare.equality(p) && others.nonEmpty => (p, Some(true), Term.Text(""))
             case None => (Compare.asked(p), None, p)
             case known => (put, known, p)
           case put => (put, None, p) }
       Option.when(!judged.exists(_._2.contains(false)))(
-        (judged.collect { case (put, None, _) => put }, judged.collect { case (put, Some(_), p) => s"$p: $put" }))
+        (judged.collect { case (put, None, _) => put },
+          judged.collect { case (put, Some(_), p) if p != Term.Text("") => s"$p: $put" }))
     /** a value found again by another way is kept only if it is another value */
     def add(have: Have, at: (String, Dim), f: Found): Have =
       val old = have.getOrElse(at, Vector.empty)
@@ -136,7 +139,7 @@ final class Joined(val rules: Rules):
           (by.flatMap(_.sources) ++ s.quotes ++ l.by.from ++
             Option.when(s.rounded)(Source("rounded", s"${l.name}, its numbers to a few digits"))).distinct,
           (by.flatMap(_.when) ++ when).distinct, at, taken,
-          by.exists(_.narrow) || Compare.split(l.by.when)._1.nonEmpty,
+          by.exists(_.narrow) || Compare.ends(l.by.when).nonEmpty,
           (by.flatMap(_.because) ++ s.because).distinct)
       case _ => None
     /** the facts of a law for the values there are: computed, or as they were told, or wanted */
@@ -250,11 +253,19 @@ object Joined:
       case (Some(s), w: Some[Term]) if s.kind != "proved" && Compare.split(w)._2.isEmpty =>
         d.copy(when = Compare.all(Compare.split(w)._1 :+ holds(applies(d, s))))
       case _ => d))
+    val quantities = Joined(r).quantities
+    def alike(c: String) = quantities.filter((n, d) => !r.constants.contains(n) && !first(n) && !change_(n) &&
+      r.constants.get(c).exists(_.dim == d)).map(_._1)
+    val equal = laws.map((k, d) => k -> (if Compare.split(d.when)._1.nonEmpty then d else
+      val said = Compare.split(d.when)._2.collect { case Term.Struct("holds", Vector(Term.Text(c))) =>
+        c.split(java.util.regex.Pattern.quote(onlyIf), 2).last }
+      said.flatMap(Compare.constant(_, r.constants.keys.toVector.sorted, alike)).headOption
+        .fold(d)(c => d.copy(when = Compare.all(c +: d.when.toVector.flatMap(Compare.parts))))))
     val angles = Joined(r).laws.flatMap(l => l.solver match
       case f: Formula => f.places.collect { case (n, d) if d.isNone &&
         s"(cos|sin)\\($n\\)".r.findFirstIn(s"${f.left} ${f.right}").nonEmpty => n }
       case _ => Vector.empty).distinct.filterNot(n => r.defaults.exists(_.name == n))
-    val whole = beginnings(followed(narrowed(r.copy(solvers = laws))))
+    val whole = beginnings(followed(narrowed(r.copy(solvers = equal))))
     val stays = steady(whole)
     // nor is a whole with such a part ever nothing, or some other part alone; and what there was at first is told by
     // nothing but its own name
@@ -376,7 +387,7 @@ object Joined:
     def related(x: String, y: String) = size(x) == size(y) || r.same.exists(s => Set(s.a, s.b) == Set(x, y)) ||
       !change_(x) && !change_(y) && (kind(x, y) || kind(y, x))
     val limited = r.solvers.values.toVector.flatMap(d => d.solver match
-      case f: Formula => Some(f -> Compare.split(d.when)._1).filter(_._2.nonEmpty)
+      case f: Formula => Some(f -> Compare.ends(d.when)).filter(_._2.nonEmpty)
       case _ => None)
     /** the names of `g` as `f` calls them, if the two are one formula */
     def one(f: Formula, g: Formula): Option[Map[String, String]] =
@@ -417,8 +428,9 @@ object Joined:
   /** WHAT FOLLOWS FROM A LAW THAT ENDS SOMEWHERE ENDS THERE TOO: `wavelength = h / (mass * velocity)` is
    * `wavelength = h / momentum` with the momentum of low speeds put in, whether or not its book says so */
   private def followed(r: Rules): Rules =
-    val laws = r.solvers.toVector.sortBy(_._1.toString).collect { case (_, d @ Declared(_, f: Formula, _, _)) => d -> f }
-    val ended = laws.map((d, f) => f -> Compare.split(d.when)._1).filter(_._2.nonEmpty)
+    val laws = r.solvers.toVector.sortBy(_._1.toString)
+      .collect { case (_, d @ Declared(_, f: Formula, _, _)) => d -> f }
+    val ended = laws.map((d, f) => f -> Compare.ends(d.when)).filter(_._2.nonEmpty)
     def names(f: Formula) = f.places.map(_._1).toSet
     /** the last place of `f`, `x`, by the values of the others */
     def value(f: Formula, x: String, at: Map[String, Quantity]): Option[Quantity] =
@@ -436,7 +448,8 @@ object Joined:
     val next = r.copy(solvers = r.solvers.map((k, d) => k -> (d.solver match
       case f: Formula if Compare.split(d.when)._1.isEmpty =>
         ended.collectFirst { case (from, cs) if cs.forall(c => Compare.spoken(c).exists(names(f)) &&
-          !Compare.border(c).exists(names(f)) && !exact(r, f, c)) && laws.exists((_, by) => by.places.size > 1 && follows(f, from, by)) =>
+          !Compare.border(c).exists(names(f)) && !exact(r, f, c)) &&
+            laws.exists((_, by) => by.places.size > 1 && follows(f, from, by)) =>
             d.copy(when = Compare.all(cs ++ Compare.split(d.when)._2)) }.getOrElse(d)
       case _ => d)))
     if next == r then r else followed(next)

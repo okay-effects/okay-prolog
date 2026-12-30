@@ -124,7 +124,36 @@ object Exam:
         .map(k => k("name").string -> k("value").string)
       val (known, unread) = told.partitionMap((n, v) =>
         value(v).flatMap(fits(n, _)).map(n -> _).toLeft(s"$n is '$v'"))
-      Reading(target, known.toMap, unread) }
+      (Reading(target, known.toMap, unread), told.toMap) }.flatMap { (r, told) =>
+        // one number of the question is not both the first and the last value, unless it does not change
+        twice(r.known, told, question).foldLeft(pure[Reading, R](r))((acc, x) =>
+          acc.flatMap(r => moment(r, x, question))) }
+  private val initial = "initial_"
+  /** the quantities whose first and last value are one number that the question tells once */
+  def twice(known: Map[String, Quantity], told: Map[String, String], question: String): Vector[String] =
+    known.keys.toVector.sorted.filter(x => known.get(s"$initial$x").contains(known(x)) && !known(x).value.isZero &&
+      "[0-9]+(?:[.,][0-9]+)?".r.findFirstIn(told(x)).exists(n =>
+        s"(?<![0-9.,])${java.util.regex.Pattern.quote(n)}(?![0-9]|[.,][0-9])".r.findAllIn(question).size == 1))
+  /** which of the two it is, a choice; what is not told is not known */
+  private def moment[R[_]](r: Reading, x: String, question: String)(using In[Llm, R]): Reading ! R =
+    val (first, name) = (s"$initial$x", x.replace('_', ' '))
+    val zero = r.known(x).copy(value = okay.calc.Rational(BigInt(0)))
+    val choices = Vector[(String, Map[String, Quantity] => Map[String, Quantity])](
+      s"the first, and the last $name is 0: it stops" -> (_.updated(x, zero)),
+      s"the last, and the first $name is 0: it was at rest" -> (_.updated(first, zero)),
+      s"the first, and the last $name is not told" -> (_ - x),
+      s"the last, and the first $name is not told" -> (_ - first),
+      s"both: the $name does not change" -> identity)
+    val schema = "{\"type\":\"object\",\"properties\":{\"which\":{\"enum\":[" +
+      choices.map((c, _) => Json.Str(c).render).mkString(",") +
+      "]}},\"required\":[\"which\"],\"additionalProperties\":false}"
+    val text = s"A question: $question\n\nIt tells the $name ${Functions.shown(r.known(x))} once. Which $name is that: " +
+      "the one something has at first, or the one it has at last, when what is told is over?\n" +
+      s"${choices.map((c, _) => s"- $c").mkString("\n")}\n" +
+      "Do not solve the question. Reply as {\"which\":\"…\"}, the words of one line."
+    Llm.complete[R](Reader.held(Reader.say(text, 100), "moment", schema)).map(f =>
+      scala.util.Try(Json.fromText(f.reply.content)("which").string).toOption.flatMap(w => choices.find(_._1 == w))
+        .fold(r)((_, put) => r.copy(known = put(r.known))))
   /** as the laws of a program measure it; a name they do not speak of may be anything */
   def fitting(quantities: Vector[(String, okay.calc.Dim)]): (String, Quantity) => Option[Quantity] =
     val dims = quantities.groupMap(_._1)(_._2)
@@ -178,8 +207,8 @@ object Exam:
         s"before it changes; `${n.stripPrefix("initial_")}` is the one it has after, or where nothing changes it.\n")
     "Read the question: the values it gives and the one it asks for. Do not solve it, and do not add " +
       "values it does not say. It may ask in everyday words: how heavy is a mass, how fast a velocity, how far a " +
-      "distance or a displacement, how long a time or a length; `0.5c`, half the speed of light, is a velocity; what stops or " +
-      "is at rest has then a velocity of 0 m/s. " +
+      "distance or a displacement, how long a time or a length; `0.5c`, half the speed of light, is a velocity; what " +
+      "stops or is at rest has then a velocity of 0 m/s. " +
       "`none` is for what is not among the names.\n" +
       begins.mkString +
       s"The names: ${names.mkString(", ")}\n" +

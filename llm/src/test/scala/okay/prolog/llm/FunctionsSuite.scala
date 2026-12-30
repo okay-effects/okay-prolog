@@ -267,3 +267,22 @@ class FunctionsSuite extends munit.FunSuite:
       Exam.fitting(Vector("way" -> speed)))))
     assertEquals((s.known.keySet, s.unread), (Set.empty[String], Vector("mass is '5 пудов'", "way is '4 м'")))
   }
+
+  test("one number told once is not the first and the last value at once: which it is, is a choice") {
+    val names = Vector("mass", "velocity", "initial_velocity", "change_in_kinetic_energy")
+    val both = "{\"known\":[{\"name\":\"velocity\",\"value\":\"6 m/s\"},{\"name\":\"initial_velocity\",\"value\":" +
+      "\"6 m/s\"}],\"target\":\"change_in_kinetic_energy\"}"
+    var asked = 0
+    def read(question: String, which: String) = run(Llm.fake[Llm, Pure, Exam.Reading](t =>
+      if t.toString.contains("Which velocity is that") then { asked += 1; s"{\"which\":\"$which\"}" } else both)(
+      Exam.read[Llm](names, question))).known.map((n, q) => n -> Functions.shown(q))
+    val rolls = "A cart rolls at 6 m/s until it stops. How much kinetic energy does it lose?"
+    assertEquals(read(rolls, "the first, and the last velocity is 0: it stops"),
+      Map("initial_velocity" -> "6 m/s", "velocity" -> "0 m/s"))
+    assertEquals(read(rolls, "the first, and the last velocity is not told"), Map("initial_velocity" -> "6 m/s"))
+    // what cannot be read changes nothing, and what is told twice is not asked about
+    assertEquals(read(rolls, "?").size, 2)
+    assertEquals(asked, 3)
+    assertEquals(read("It has 6 m/s at first and 6 m/s at the end.", "?").size, 2)
+    assertEquals(asked, 3)
+  }

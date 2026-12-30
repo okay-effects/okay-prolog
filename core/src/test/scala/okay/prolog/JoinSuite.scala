@@ -592,3 +592,27 @@ class JoinSuite extends munit.FunSuite:
     // refused, the law leaves the place to the other way
     assertEquals(values(ask(r, goal, yes = Set("one work"), no = Set("light"))), Set("3[J]"))
   }
+
+  test("what a law says to equal a constant is compared where it is known, and asked where it is not") {
+    val r = Joined.ready(Constants.si ++ rules("""
+      :- solver(light(wavelength:"m", planck_constant:"J*s", mass:"kg", speed_of_light:"m/s"),
+        formula("wavelength = planck_constant / (mass * speed_of_light)"))
+        when holds("the object's speed equals the speed of light in a vacuum [for light]") @ stated("mc", "Q").
+      :- solver(half(kinetic_energy:"J", mass:"kg", velocity:"m/s"),
+        formula("kinetic_energy = mass * velocity^2 / 2")) @ proved("k", "N")."""))
+    val law = r.solvers.collectFirst { case (k, d) if k.name == "light" => d }.get
+    assert(law.when.exists(_.toString.contains("velocity =:= speed_of_light")), law.when.toString)
+    assertEquals(rules(r.text), r)
+    assertEquals(Joined.ready(r).solvers, r.solvers)
+    val asked = scala.collection.mutable.Buffer.empty[String]
+    def of(known: String) = ask(r, s"find(wavelength, [mass = 1[kg]$known], V)", yes = r.solvers.values.flatMap(d =>
+      Compare.split(d.when)._2).collect { case Term.Struct("holds", Vector(Term.Text(c))) => c }.toSet,
+      asked = asked += _)
+    // granted by whoever is asked, and still not told of what is known to be slower
+    assertEquals(of(", velocity = 179875474.8[m/s]").verdict, Verdict.Unknown)
+    assert(asked.isEmpty, asked.toString)
+    assertEquals((of(", velocity = 299792458[m/s]").ways.size, of("").ways.size), (1, 1))
+    assertEquals(asked.toSet.size, 1)
+    assertEquals(Compare.constant("the speed is not equal to the speed of light", Vector("speed_of_light"),
+      _ => Vector("velocity")), None)
+  }

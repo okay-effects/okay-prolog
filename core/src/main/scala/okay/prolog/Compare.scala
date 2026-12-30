@@ -49,6 +49,21 @@ object Compare:
     when.toVector.flatMap(parts).partition {
       case Term.Struct(op, Vector(_, _)) => Solve.comparisons(op)
       case _ => false }
+  /** the parts that say how far a law holds: an equality says of which one thing it is */
+  def ends(when: Option[Term]): Vector[Term] = split(when)._1.filterNot(equality)
+  def equality(t: Term): Boolean = t match
+    case Term.Struct("=:=", _) => true
+    case _ => false
+  /** "THE OBJECT'S SPEED EQUALS THE SPEED OF LIGHT": what is said to equal a constant is compared where it is known,
+   * for a model granted it to a proton at 0.6 of it. `names`: the quantities there are, measured as the constant is */
+  def constant(said: String, constants: Vector[String], names: String => Vector[String]): Option[Term] =
+    def words(s: String) = s.toLowerCase.split("[^a-z]+").toSet.filter(_.nonEmpty)
+    constants.flatMap { c =>
+      s"(?i)^([^,;:]*?) (?:equals|is equal to|is) (?:the )?${c.replace('_', ' ')}\\b".r.findFirstMatchIn(said)
+        .map(m => words(Joined.size(words(m.group(1)).mkString("_")))).flatMap(ws => names(c)
+          .filter(n => words(Joined.size(n)).subsetOf(ws)).sortBy(n => (-words(n).size, n)).headOption)
+        .map(n => Term.of("=:=", Term.atom(n), Term.atom(c))) }.headOption
+
   /** the quantities a comparison measures against, and those it measures */
   def border(t: Term): Set[String] = sides(t)._2
   def spoken(t: Term): Set[String] = sides(t)._1
