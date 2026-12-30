@@ -1,5 +1,6 @@
 package okay.prolog
 
+import okay.calc.Quantity
 import okay.scala3.*
 
 class CompileSuite extends munit.FunSuite:
@@ -144,6 +145,30 @@ class CompileSuite extends munit.FunSuite:
         op match { case Read.Propose(_, _, _) => Vector(s) }))).rules.solvers.size
     val formulas = Vector("velocity^2 * mass", "velocity^2 * mass / 2", "1/2 * mass * velocity^2")
     assertEquals(formulas.map(kept), Vector(0, 1, 1))
+  }
+
+  test("a constant a book gives is the program's, with its power of ten; one the units are defined by stays exact") {
+    val p = Passage("atom", "The energy of the orbit is E = -R h c / n^(2), where R is the Rydberg constant, " +
+      "R = 1.097 × 10^(7) m^(−1), and h is Planck's constant, h = 6.63 × 10^(−34) J · s. " +
+      "The energy of the second orbit is -5.45 × 10^(-19) J.")
+    def read(unit: String) = run(handle(Compile.book[Read](Vector(p), Constants.si),
+      Handler.tail[Read, Pure, Book, Book](pure)([X] => (op: Read[X]) => op match
+        case Read.Propose(_, _, refused) => if refused.nonEmpty then Vector.empty[String] else Vector(
+          ":- solver(orbit(orbit_energy:\"J\", rydberg_constant:\"m^-1\", planck_constant:\"J*s\", " +
+            "speed_of_light:\"m/s\", orbit_number:\"1\"), formula(\"orbit_energy = -1 * rydberg_constant * " +
+            "planck_constant * speed_of_light / orbit_number^2\")) @ stated(\"E = -R h c / n^(2)\").",
+          s"rydberg_constant = 1.097e7[$unit] @ stated(\"R = 1.097 × 10^(7) m^(−1)\").",
+          "planck_constant = 6.63e-34[J*s] @ stated(\"h = 6.63 × 10^(−34) J · s\").",
+          "orbit_energy_of(-5.45e-19[J]) @ example(\"The energy of the second orbit is -5.45 × 10^(-19) J\")."))))
+    val b = read("m^-1")
+    assertEquals(b.refused, Vector.empty)
+    assertEquals(b.rules.constants("rydberg_constant"), Quantity.parse("10970000 m^-1").get)
+    assertEquals(b.rules.constants("planck_constant"), Constants.si.constants("planck_constant"))
+    assertEquals(Rules.parse(b.text), Right(b.rules))
+    val a = Solve.alone(b.rules, Parse.term("find(orbit_energy, [orbit_number = 2], E)").toOption.get)
+    assert(a.ways.exists(w => Term.show(w.values("E"), 999).startsWith("-0.000000000000000000544")), a.toString)
+    // measured another way than its law has it, it is refused
+    assert(read("s^-1").refused.exists(_.why.contains("was measured in")), read("s^-1").refused.toString)
   }
 
   test("a law is not read from words that say no law") {

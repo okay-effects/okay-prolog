@@ -30,7 +30,7 @@ object Parse:
     case Open
   private final case class At(token: Token, line: Int)
 
-  private val number = """[0-9]+(\.[0-9]+)?""".r
+  private val number = """[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?""".r
   private val word = """[a-z][A-Za-z0-9_]*(#[0-9]+)?""".r
   private val variable = """[A-Z_][A-Za-z0-9_]*""".r
   private val sign = """:-|->|\\=|=:=|=<|>=|\[\]|[-+*/^=<>:;,.|()\[\]~@]""".r
@@ -61,7 +61,9 @@ object Parse:
       else if c == '\'' then { out += At(Token.Name(quoted('\'')), line); called() }
       else number.findPrefixOf(rest).map { n =>
         i += n.length
-        val value = Rational.parse(n).getOrElse(fail(s"not a number: $n"))
+        // `6.63e-34`, written out: no digit is lost
+        val value = Rational.parse(if n.exists("eE".contains(_)) then java.math.BigDecimal(n).toPlainString else n)
+          .getOrElse(fail(s"not a number: $n"))
         val unit = Option.when(i < text.length && text(i) == '[') {
           val end = text.indexOf(']', i)
           if end < 0 then fail("a unit does not end")

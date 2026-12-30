@@ -42,7 +42,9 @@ object Reader:
       |- A velocity and its size, the speed, are one quantity here: call both velocity.
       |- Only numbers: no vectors, integrals or derivatives. Of a formula with them, take the plain case the passage
       |  gives: a rate is one quantity divided by the time.
-      |- A number with a unit is 36[km]. Never compute: the numbers are the passage's.
+      |- A constant whose value the passage gives is a fact, an equality with its number: `name_of_the_constant =
+      |  number[unit]`, its name ending with _constant. The formulas call it by this name.
+      |- A number with a unit is 36[km], with a power of ten 6.0e-8[m]. Never compute: the numbers are the passage's.
       |- A worked example, or a conclusion the passage draws from its rules, is an example: the goal with the book's
       |  answer in it, nothing left to find, its quote other words than the rule's.
       |- What cannot be said so is left out.""".stripMargin
@@ -65,9 +67,13 @@ object Reader:
   def held(ask: Ask, name: String, schema: String): Ask = ask.copy(format = Some(Json.obj(
     "type" -> Json.Str("json_schema"), "json_schema" -> Json.obj("name" -> Json.Str(name),
       "schema" -> Json.fromText(schema)))))
+  /** `1/m` as the units' own language has it: `m^-1` */
+  private[llm] def per(unit: String): String = "^1/([A-Za-z]+)$".r.replaceAllIn(unit, "$1^-1")
+  private[llm] def offered: Vector[String] = units.map(per)
   /** a unit is chosen: a model asked to write one writes `joule` */
   private val units = Vector("1", "m", "m^2", "m^3", "kg", "s", "m/s", "m/s^2", "1/s", "Hz", "N", "N/m", "N*m", "J",
-    "W", "Pa", "kg/m^3", "kg*m/s", "kg*m^2", "m^3/s", "K", "J/K", "J/kg", "J/kg/K", "A", "V", "ohm", "C", "V/m", "mol",
+    "W", "Pa", "kg/m^3", "kg*m/s", "kg*m^2", "m^3/s", "K", "J/K", "J/kg", "J/kg/K", "J*s", "1/m", "W/m^2", "A",
+    "V", "ohm", "C", "V/m", "mol",
     "kg/mol")
   private lazy val form = "{\"type\":\"array\",\"items\":{\"type\":\"object\"," +
     "\"properties\":{\"quote\":{\"type\":\"string\"}," +
@@ -95,8 +101,8 @@ object Reader:
   private def sentence(j: Json, asked: Option[Term] = None, ends: Option[Term] = None): String =
     val said = j("sentence").string.trim.stripSuffix(".")
     val kind = j("kind").string
-    val text = if kind != "formula" then said else
-      val named = j("values").list.toVector.map(v => v("name").string.trim -> v("unit").string.trim)
+    val text = if kind != "formula" then "\\[1/([A-Za-z]+)\\]".r.replaceAllIn(said, "[$1^-1]") else
+      val named = j("values").list.toVector.map(v => v("name").string.trim -> per(v("unit").string.trim))
       // the size of a velocity beside it in one law is no other quantity
       def sized(n: String) = if named.exists((m, _) => m != n && m == Joined.size(n)) then Joined.size(n) else n
       val listed = named.map((n, u) => sized(n) -> u).distinct
@@ -113,7 +119,7 @@ object Reader:
       val formula = ofs.foldLeft(plain) { case (f, (v, whole)) =>
         f.replace(s"${whole.stripSuffix(s"_$v")}($v)", whole) }
       val (law, given_) = changes(formula, listed.map((n, u) =>
-        ofs.getOrElse(name(n), name(n)) -> (if u == "1/s" then "s^-1" else u)).distinct)
+        ofs.getOrElse(name(n), name(n)) -> u).distinct)
       val values = given_
       val places = values.map((n, u) => s"${name(n)}:${Term.text(u)}").mkString(", ")
       s":- solver(${name(law.takeWhile(_ != '='))}($places), formula(${Term.text(law)}))"

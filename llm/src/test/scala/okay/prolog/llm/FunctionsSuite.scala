@@ -158,6 +158,16 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(words("Сани едут 4 м/с, это 14.4 км/ч."), None)
   }
 
+  test("every unit a model may choose is one the program knows") {
+    assertEquals(Reader.offered.filter(okay.calc.Units.parse(_).isEmpty), Vector.empty)
+    val law = Reader.sentences("[{\"quote\":\"f = 1 / T\",\"kind\":\"formula\",\"sentence\":" +
+      "\"frequency = 1 / period\",\"values\":[{\"name\":\"frequency\",\"unit\":\"1/s\"}," +
+      "{\"name\":\"period\",\"unit\":\"s\"}]}]").head
+    assert(law.contains("frequency:\"s^-1\""), law)
+    assert(Reader.sentences("[{\"quote\":\"R = 1.1 per metre\",\"kind\":\"fact\",\"sentence\":" +
+      "\"r_constant = 1.1[1/m]\",\"values\":[]}]").head.contains("1.1[m^-1]"))
+  }
+
   test("a number is written for a person: six digits, a power of ten") {
     def of(s: String) = Functions.written(Parse.term(s).toOption.collect { case Term.Num(q) => q }.get)
     assertEquals(of("4[m/s]"), "4 m/s")

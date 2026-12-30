@@ -34,9 +34,14 @@ object Compile:
       val known = (got._1.byKey.keys ++ got._1.solvers.keys ++ dims(got._1).keys.map(Key(_, 0)))
         .toVector.distinct.sortBy(_.toString)
       perform[Read](Read.Propose(p, known, before)).flatMap { said =>
-        val (bad, good) = said.partitionMap(s => judge(s, p, base, dims(got._1))
-          .flatMap(agrees(_, got._1)).left.map(Refused(s, _)))
-        val next = good.foldLeft(got) { case ((rules, examples, refused), item) => item match
+        val (ill, well) = said.partitionMap(s => judge(s, p, base, dims(got._1))
+          .flatMap(agrees(_, got._1)).map(s -> _).left.map(Refused(s, _)))
+        // a constant comes after the laws read with it, and is measured as they measure it
+        val (constants, laws) = well.partition { case (_, Item.Rule(r)) => r.defaults.nonEmpty; case _ => false }
+        val withLaws = laws.collect { case (_, Item.Rule(r)) => r }.foldLeft(got._1)(_ ++ _)
+        val (odd, agreed) = constants.partitionMap((s, i) => agrees(i, withLaws).left.map(Refused(s, _)))
+        val bad = ill ++ odd
+        val next = (laws.map(_._2) ++ agreed).foldLeft(got) { case ((rules, examples, refused), item) => item match
           case Item.Rule(r) =>
             val fresh = r.copy(clauses = r.clauses.filterNot(c => rules.clauses.exists(_.copy(from = None) ==
               c.copy(from = None))))
@@ -55,7 +60,8 @@ object Compile:
 
   /** THE EQUALITIES OF A PASSAGE NOTHING WAS READ FROM: a reader forgets a law now and then, and says nothing of it */
   private def unread(p: Passage, rules: Rules, refused: Vector[Refused]): Vector[Refused] =
-    val read = (rules.solvers.values.flatMap(_.from) ++ rules.clauses.flatMap(_.from)).map(s => flat(s.quote)).toVector ++
+    val read = (rules.solvers.values.flatMap(_.from) ++ rules.clauses.flatMap(_.from) ++
+      rules.defaults.flatMap(_.from)).map(s => flat(s.quote)).toVector ++
       refused.map(r => flat(Parse.term(r.sentence).toOption.collect {
         case Term.Struct("@", Vector(_, Term.Struct(_, Vector(Term.Text(q))))) => q }.getOrElse(r.sentence)))
     p.text.split("\n").map(_.trim).toVector.filter(l => l.length >= 5 && l.length <= 300 && l.contains('=')).distinct
@@ -102,12 +108,15 @@ object Compile:
                 _.flatMap((t, words) => told(words).map(_ => t))).map(done :+ _))))
             .map(ps => Compare.all(ps.distinct).fold(law)(Term.of("when", law, _)))
         case _ => Right(proposed)
+      constant = Option.when(kind == "stated")(whole).collect {
+        case Term.Struct("=", Vector(Term.Struct(n, Vector()), v: Term.Num))
+          if n.split('_').contains("constant") => n -> v }
       inner = whole match { case Term.Struct("when", Vector(s, _)) => s; case s => s }
       // an equality says much in little
       _ <- check(flat(quote).length >= (if quote.contains('=') then 5 else 8) && flat(p.text).contains(flat(quote)),
         "the words quoted are not in the text")
       _ <- numerals(inner.toString).filterNot(Set("0", "1", "2")).find(n =>
-        !inner.numbers.exists(Term.show(_).startsWith(n)) && !numerals(quote).contains(n))
+        !inner.numbers.exists(Term.show(_).stripPrefix("-").startsWith(n)) && !numerals(quote).contains(n))
         .map(n => s"the number $n is not in the words quoted").toLeft(())
       _ <- check(inner.numbers.forall(q => Set("0", "1", "2")(Term.show(q)) || numbered(quote, q)),
         "a number, with its unit, is not in the words quoted")
@@ -117,6 +126,10 @@ object Compile:
             _ <- check(inner.vars.isEmpty, "an example leaves nothing to find: put the book's answer in")
             _ <- check(goals(inner).forall(k => k != Key(":-", 1)), "an example is a goal")
           yield Item.Worked(inner, quote)
+        // the value of a constant is a book's word too, but where the units are defined by it: that is exact
+        else if constant.exists((n, _) => base.constants.contains(n)) then Right(Item.Rule(Rules.none))
+        else if constant.nonEmpty then Rules.read(Term.of("@", Term.of(":-", Term.of("default", whole)),
+          Source(kind, quote, p.book).term)).map(Item.Rule(_))
         else Rules.read(Term.of("@", whole, Source(kind, quote, p.book).term)).flatMap(r =>
           for
             _ <- check(r.handlers.isEmpty && r.effects.isEmpty && r.meanings.paths.isEmpty && r.same.isEmpty &&
@@ -207,14 +220,18 @@ object Compile:
   /** one quantity of a book is measured one way: `work` is not a pure number here and joules there */
   private def agrees(item: Item, before: Rules): Either[String, Item] = item match
     case Item.Rule(r) =>
-      val known = Joined(before).quantities.toMap
-      Joined(r).quantities.find((n, d) => known.get(n).exists(_ != d)).map((n, d) =>
+      val known = dims(before)
+      dims(r).find((n, d) => known.get(n).exists(_ != d)).map((n, d) =>
         s"'$n' was measured in ${known(n)} before, here in $d").toLeft(item)
     case _ => Right(item)
 
   /** the quantity is written in these words: a numeral and, for one with a unit, a unit that makes it so */
   private def numbered(quote: String, q: Quantity): Boolean =
     val n = """([0-9][0-9 ,]*(?:\.[0-9]+)?)\s*([A-Za-zΩµ/°^²³0-9*·]*)""".r
+    // `6.63 × 10^(-34) J s`
+    val powers = """([-−]?)\s*([0-9]+(?:\.[0-9]+)?)\s*[×⋅·*x]\s*10\s*\^\s*\(?([-−]?[0-9]+)\)?""".r
+    powers.findAllMatchIn(quote).exists(m => Rational.parse(java.math.BigDecimal(
+      s"${m.group(1)}${m.group(2)}e${m.group(3)}".replace('−', '-')).toPlainString).contains(q.value)) ||
     n.findAllMatchIn(quote).exists { m =>
       val value = Rational.parse(m.group(1).replaceAll("[ ,]", ""))
       value.exists(v => if q.dim.isNone then v == q.value
@@ -269,7 +286,8 @@ object Compile:
     val asked = (marked.clauses.map(_.body) ++ marked.solvers.values.flatMap(_.when)).flatMap(goals).distinct
     // of the constants, those a law speaks of
     val spoken = Joined(marked).quantities.map(_._1).toSet ++ marked.solvers.values.flatMap(_.when).flatMap(atoms)
-    Book(marked.copy(defaults = marked.defaults.filter(d => spoken(d.name))), judged.map(_._1), refused,
+    Book(marked.copy(defaults = marked.defaults.filter(d => spoken(d.name))
+      .distinctBy(d => (d.name, d.when))), judged.map(_._1), refused,
       asked.filterNot(k => Solve.words(k) || marked.byKey.contains(k) ||
       marked.solvers.contains(k) || marked.effects.contains(k)))
 
