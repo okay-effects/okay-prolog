@@ -34,9 +34,11 @@
       Examined (r10, concept.md, "Waves") and released.
 - [ ] P11c The reader writes such clauses itself: a book's sentence about a well becomes a potential for the solver.
 - [ ] P8f A change where the quantity is zero at the end: `change = -1 * quantity`. A value that cannot be negative.
-- [ ] P9b A shelf of books apart from the model: five small ones (`examples/books`), `+a+b`, `+books` chosen by the
-      question (okay-mlx `book-shelf`, okay-weft `books`). To do: read again (`runs/shelf/read.sh`), the shelf's questions
-      (`runs/tools/ask-shelf.scala`), the orchestrator with and without it.
+- [x] P9b A shelf of books apart from the model: five small ones (`examples/books`), `+a+b`, `+books` chosen by the
+      question (okay-mlx, okay-weft: `ORCH_BOOKS`). Measured: `specs/concept.md`, "A shelf".
+- [ ] P9d What the shelf leaves unanswered: heat and the change of internal energy not always taken for one; a heater's
+      power and time joined with the heat it gives; "h/λ = mc" said yes to of an electron, which gives a second value;
+      tasks on which the orchestrator needs a book (on five the model alone was as right).
 - [x] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).
 - [ ] P8a What the exams showed: a law's quote must name its values; verdicts by several
       askings; each exam run 3+ times and its reasons judged, on a new set of questions.

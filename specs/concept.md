@@ -484,3 +484,22 @@ Examined with the program of quanta, 2026-12-31 (r10):
 
 The older sets are as they were before the waves. Four questions of cranes and lifts still get a second value: the
 number for the acceleration is sometimes still granted.
+
+### A shelf
+
+Five more small books (electricity, gases, heat, sound, decay: Wikibooks chapters, `examples/books`) beside physics, each
+a program of its own, belonging to no model. The model names the books a question is of (at most three, or none), their
+laws are joined for that question. Asked through the gateway's door, `+books`, 2026-12-31:
+
+| questions | right | not told | wrong |
+|---|---|---|---|
+| first set, 24 (the books were mended by it) | 20 | 4 | 0 |
+| second set, 26 (19 told right at the first asking, before mends) | 24 | 2 | 0 |
+| third set, 17, written after the mends, before asking | 14 | 3 | 0 |
+
+Each set was asked once after the mends, and the model's judgements vary from asking to asking. What is not told is
+said, and the model's own words are marked. Most of it is of heat.
+
+THE ORCHESTRATOR with the shelf and without it, five tasks, once each: 5 of 5 right both ways, 21.8 and 11.9 thousand
+tokens. It turned to the books once, was given two values and went on by itself. So the shelf did no harm to the answers
+there, and no good has been shown yet: these tasks the model does alone.
