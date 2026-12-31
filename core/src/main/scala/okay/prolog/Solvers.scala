@@ -8,7 +8,7 @@ import okay.calc.Quantity
  * and a handler of the language may stand before any of them */
 object Solvers:
   val find: Key = Key("find", 3)
-  def has(rules: Rules, k: Key): Boolean = k == find || rules.solvers.get(k).exists(computes)
+  def has(rules: Rules, k: Key): Boolean = k == find || Waves.keys(k) || rules.solvers.get(k).exists(computes)
   /** what is only asked is answered by the program or the world, as any predicate */
   private def computes(d: Declared) = d.solver match { case _: Asked => false; case _ => true }
 
@@ -16,6 +16,7 @@ object Solvers:
   def of(rules: Rules): PartialFunction[World.Perform, World.Reply] =
     case World.Perform(Term.Struct("find", Vector(target, known, v)), _, denied, bits, told) =>
       sought(target, known).fold(World.Reply.unknown, joined(rules, _, _, known, v, denied, bits, told))
+    case World.Perform(s: Term.Struct, _, _, _, _) if Waves.keys(Key(s.name, s.args.size)) => Waves.answer(s)
     case World.Perform(s: Term.Struct, _, _, _, _) if rules.solvers.get(Key(s.name, s.args.size)).exists(computes) =>
       computed(rules, rules.solvers(Key(s.name, s.args.size)), s)
 
