@@ -58,6 +58,11 @@ memo:llm(Q, A) :- (recall(told(Q, B)) -> A = B ; llm(Q, A), remember(told(Q, A))
   and all its facts are used, each with its values together: the energy goes with its number. Clauses answer it, or a
   handler, a program outside, a model; what it says is trusted as it is declared. So `find` goes through a law, a
   numerical solver and a law again, and nobody writes the plan.
+- **The wave equation is such a solver** (`Waves`, always there): `wave_level(Potential, Mass, N, Energy)`,
+  `wave_part(Potential, Mass, N, From, To, P)`, `wave_through(Potential, Mass, Energy, P)`. The potential is data:
+  `well([piece(From, To, V), …], Left, Right)`, an end a `wall` or an energy, a `V` also `field("1/2 * k * x^2", [k = K])`.
+  Even pieces are solved exactly, a field is cut finer until nothing changes, and the numbers are told as `rounded`.
+  A level is found by counting the zeros of its wave, so none is passed over; one that is not there is said not to be.
 - **A condition**: `Sentence when Goal`, for a law, a name or a default; it is used only where the goal holds. The goal is
   asked like any other: clauses, a handler, a model, a memory or a person may answer it. Not known is not held.
 - **A condition that compares quantities**, `when speed < 1/10 * light`, is computed and nobody is asked: the names
@@ -444,4 +449,23 @@ mended after that, so 31 of 31 flatters it. Both marked wrong are a minus that i
 - The chapter itself is loose: it derives the wave of matter from `E = mc²` and says that this is no true derivation.
 - Wrongly answered: the wave of a *sound* of 440 Hz gets a second value, that of light ("it is a photon" was granted).
   The wavelength of light, for which the key of set 3 says "none", is told rightly since the quanta.
-- Not there: wave functions, probabilities, spin, atoms with more than one electron. Such questions stay unanswered.
+- Not there: spin, atoms with more than one electron. Such questions stay unanswered.
+
+### Waves
+
+2026-12-31. The solver of the wave equation, and `examples/physics/waves.pl`, which gives it names a question can use:
+boxes, wells of finite depth, an oscillator, a barrier, where a particle is found, the photon between two levels. **That
+program is written by hand**, not read from a book; the reader does not write clauses over a solver yet. It is put after
+the program of quanta as it is, so `find` goes from the solver on by the book's laws: the wavelength of the photon.
+
+- **A default opens ways everywhere.** The mass of the electron, given always, let the photoeffect be answered by a second
+  way, 0 J. So it is given only where wells, springs or barriers are asked of.
+- **An equation has an end too.** For a box of 1 pm it gave a sure and wrong number. Each law that tells or takes an
+  energy holds only below 1/100 of `m c²`, which is computed.
+- **The judge said no to a true law**, for holding in more cases than its book tells ("restricted to one dimension");
+  told that wider is a yes, it granted laws of other cases. Asked of the book's case alone, whether it is or cannot be
+  the question's, it was right on 15 of 15 such conditions (10 with the old words, 11 with the first new ones). The words
+  were chosen on those 15; the sets of questions below were not used for it.
+- **Names are to be those the reader takes.** `upper_level_number` was read as `level_number`; the beginning and the end,
+  `initial_level_number` and `level_number`, are what it writes for any quantity.
+- The electronvolt was not among the units; it is now (okay-calc).

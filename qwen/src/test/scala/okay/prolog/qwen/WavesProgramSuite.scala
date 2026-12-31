@@ -32,11 +32,13 @@ class WavesProgramSuite extends munit.FunSuite:
       "end_of_region = 0.25[nm]"), 0.09085)
     one(find("probability_of_passing", "energy_of_particle = 3[eV], height_of_barrier = 5[eV], " +
       "width_of_barrier = 0.2[nm]"), 0.1917)
+    one(find("probability_of_passing", "energy = 3[eV], height_of_barrier = 5[eV], width_of_barrier = 0.2[nm]"),
+      0.1917)
   }
 
   test("a law goes on from the solver: the wavelength of the photon between two levels") {
-    one(find("wavelength", s"$box, upper_level_number = 2, lower_level_number = 1"), 1.099e-6)
-    assertEquals(find("wavelength", s"$box, upper_level_number = 1, lower_level_number = 2"), Vector.empty)
+    one(find("wavelength", s"$box, initial_level_number = 2, level_number = 1"), 1.099e-6)
+    assertEquals(find("wavelength", s"$box, initial_level_number = 1, level_number = 2"), Vector.empty)
   }
 
   test("near the rest energy the equation does not hold, and nothing is told") {

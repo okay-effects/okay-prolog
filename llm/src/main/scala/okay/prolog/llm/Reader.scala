@@ -222,16 +222,20 @@ object Reader:
   def holds[Rest[_]](question: String)(using In[Llm, Rest]): Worlds.Handles[Rest] =
     case (goal @ Term.Struct("holds", Vector(Term.Text(what))), _) =>
       val text = s"A question: $question\n\n" + (if what.startsWith(Joined.ofLaw) then
-          s"May it be taken in this question that: $what?\nThink of everything that acts there, a machine or a person " +
-          "too. What the question leaves unsaid may be taken in the law's favour; what it says may not be put " +
-          "aside. A law that holds more widely than is said here applies too: that is a yes. Do not solve the " +
-          "question.\n"
+          s"May it be taken in this question that: $what?\nThink of everything that acts there, a machine or a " +
+          "person too. What the question leaves unsaid may be taken in the law's favour; what it says may not be put " +
+          "aside." + (if what.contains(Joined.onlyIf) then
+            // it said no to a law for holding in more cases than its book tells, and yes for the same reason
+            " Judge only the case after `only if`: yes if it is, or may be, the case of this question; no if the " +
+              "question tells of another case, or what it tells of cannot be in that case. That the law would hold " +
+              "in other cases too is no reason for a no."
+          else "") + " Do not solve the question.\n"
         else s"May it be taken in this question that: $what?\n" +
           "Do not solve the question. Say `no` only if what the question tells is against it.\n") +
         "Reply as {\"why\":\"…\",\"answer\":\"yes\"}, the reason in a few words."
       val schema = "{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\"},\"answer\":{\"enum\":" +
         "[\"yes\",\"no\"]}},\"required\":[\"why\",\"answer\"],\"additionalProperties\":false}"
-      Llm.complete[Rest](held(say(text, 200), "holds", schema)).map(f =>
+      Llm.complete[Rest](held(say(text, 300), "holds", schema)).map(f =>
         scala.util.Try(Json.fromText(f.reply.content)("answer").string).toOption match
           case Some("yes") => World.Reply.of(goal)
           case Some("no") => World.Reply(Vector.empty)

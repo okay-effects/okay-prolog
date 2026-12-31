@@ -30,7 +30,9 @@
   where a place is counted from is a choice (`initial_position` is 0 unless told).
 - [x] P11 Quanta, as far as formulas go: photon energy, de Broglie, photoeffect, hydrogen levels: read (r5), joined to
       the physics there was, examined (concept.md §10, "Quanta").
-- [ ] P11b A numeric Schrödinger solver behind `facts`: the levels of a well, an oscillator, a barrier.
+- [ ] P11b A numeric Schrödinger solver behind `facts` (`Waves`, `examples/physics/waves.pl`): levels, places, passages.
+      Written and tested; to do: the last exam (`runs/tools/examall.sh`), release, gateway.
+- [ ] P11c The reader writes such clauses itself: a book's sentence about a well becomes a potential for the solver.
 - [ ] P8f A change where the quantity is zero at the end: `change = -1 * quantity`. A value that cannot be negative.
 - [ ] P9b Several books at once, `<model>+physics+chemistry`: their programs joined, their rows added.
 - [x] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).
