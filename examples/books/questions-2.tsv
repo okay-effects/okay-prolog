@@ -1,0 +1,26 @@
+electricity	0.5 A	A kettle's wire of 460 ohm is joined to 230 V. How strong is the current in it?
+electricity	46 ohm	A current of 5 A flows through an iron at 230 V. What is its resistance?
+electricity	11 V	A battery with an EMF of 12 V and an internal resistance of 0.5 ohm gives 2 A. What is the voltage at its ends?
+electricity	0.85 ohm	A copper wire is 50 m long, its cross-section is 1*10^-6 m^2 and its resistivity 1.7*10^-8 ohm*m. What is its resistance?
+electricity	20 W	A resistor of 5 ohm carries 2 A. What power does it turn into heat?
+electricity	500 N/C	A charge of 2*10^-6 C feels a force of 0.001 N in an electric field. How strong is the field?
+gases	4988.4 Pa	2 mol of an ideal gas are kept at 300 K in a vessel of 1 m^3. What is the pressure?
+gases	400 K	A gas in a closed bottle has a pressure of 90 kPa at 300 K. At what temperature is it 120 kPa?
+gases	0.5 mol	An ideal gas at 100 kPa and 300 K takes up 0.012471 m^3. How many moles of it are there?
+gases	150 kPa	A gas of 100 kPa and 300 K takes up 4 litres. It is brought to 450 K, still 4 litres. What is its pressure?
+heat	9200 J	A piece of iron of 0.4 kg is heated from 20 K to 70 K above the room. Its specific heat capacity is 460 J/(kg*K). How much does its internal energy grow?
+heat	4.52*10^6 J	How much heat is needed to boil away 2 kg of water that is already boiling, if its specific latent heat of vaporisation is 2.26*10^6 J/kg?
+heat	-150 J	A gas takes no heat and does 150 J of work on its surroundings. What is the change in its internal energy?
+sound	1500 m/s	A sound of 3000 Hz has a wavelength of 0.5 m in water. How fast does it travel?
+sound	440 Hz	A string swings with a period of 0.0022727 s. What is its frequency?
+sound	443 Hz	A car sounds a horn of 400 Hz and drives at 33 m/s towards a person who walks at 0 m/s. The speed of sound is 340 m/s. What frequency does the person hear?
+decay	693 s	A substance has a decay constant of 0.001 per second. What is its half life?
+decay	250	A sample had 2000 undecayed nuclei at first, and the half life is 5 minutes. How many are undecayed after 15 minutes?
+decay	3*10^6	A sample has an activity of 6000 Bq and a decay constant of 0.002 per second. How many undecayed nuclei has it?
+electricity+heat	167.2 s	A heater of 1000 W warms 1 kg of water by 40 K; its specific heat capacity is 4180 J/(kg*K), and nothing is lost. How long does it take?
+electricity+heat	3 kg	All the energy of a stove of 2000 W went for 501 s into melting ice with a specific latent heat of 334000 J/kg. How much ice melted?
+physics	20 N	A body of 4 kg is pushed so that it speeds up at 5 m/s^2. How strong is the force?
+physics	12 J	A force of 3 N moves a box by 4 m along the force. How much work does it do?
+-	-	What is the capital of Poland?
+-	-	How many chromosomes does a human cell have?
+-	-	What is the molar mass of water?
