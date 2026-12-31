@@ -254,7 +254,8 @@ class FunctionsSuite extends munit.FunSuite:
         "3 кг·м²" -> "3 kg*m^2", "10 кН" -> "10000 N", "50 J" -> "50 J", "40 kg·s⁻²" -> "40 kg*s^-2",
         "3*10^8 m/s" -> "300000000 m/s", "2.5·10⁻³ kg" -> "0.0025 kg", "1.5e3 J" -> "1500 J",
         "0.5c" -> "149896229 m/s", "5 C" -> "5 C",
-        "12 секунд" -> "12 s", "5 joules" -> "5 J", "20 с⁻¹" -> "20 s^-1", "12 Гц" -> "12 Hz") do
+        "12 секунд" -> "12 s", "5 joules" -> "5 J", "20 с⁻¹" -> "20 s^-1", "12 Гц" -> "12 Hz",
+        "0.001 per second" -> "0.001 s^-1", "5 metres per second" -> "5 m/s", "20 J per kg" -> "20 J/kg") do
       assertEquals(Exam.value(a), okay.calc.Quantity.parse(b), a)
     val reading = "{\"known\":[{\"name\":\"mass\",\"value\":\"5 пудов\"},{\"name\":\"way\",\"value\":\"4 м\"}]," +
       "\"target\":\"work\"}"
@@ -289,6 +290,19 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(asked, 3)
     assertEquals(read("It has 6 m/s at first and 6 m/s at the end.", "?").size, 2)
     assertEquals(asked, 3)
+  }
+
+  test("the first of one state is it; where two are spoken of they stay two") {
+    val names = Set("pressure", "volume", "first_pressure", "first_volume", "second_volume", "first_mass")
+    val q = okay.calc.Quantity.parse("5").get
+    def alone(target: String, known: String*) =
+      val r = Exam.alone(Exam.Reading(target, known.map(_ -> q).toMap), names)
+      (r.target, r.known.keySet)
+    assertEquals(alone("first_volume", "first_pressure"), ("volume", Set("pressure")))
+    assertEquals(alone("second_volume", "first_volume"), ("second_volume", Set("first_volume")))
+    assertEquals(alone("volume", "first_volume", "first_pressure"), ("volume", Set("first_volume", "first_pressure")))
+    assertEquals(alone("pressure", "initial_velocity", "first_volume")._2, Set("initial_velocity", "first_volume"))
+    assertEquals(alone("none", "first_mass"), ("none", Set("first_mass")))
   }
 
   test("a number the question tells and the reading leaves out is asked for, once") {

@@ -135,7 +135,17 @@ object Exam:
       (Reading(target, known.toMap, unread), told.toMap) }.flatMap { (r, told) =>
         // one number of the question is not both the first and the last value, unless it does not change
         twice(r.known, told, question).foldLeft(pure[Reading, R](r))((acc, x) =>
-          acc.flatMap(r => moment(r, x, question))) }
+          acc.flatMap(r => moment(r, x, question))) }.map(alone(_, names.toSet))
+  /** THE FIRST OF ONE IS IT: a book tells `first_pressure` from `second_pressure`, and a question of a gas in one state
+   * is read by those names too. Where nothing second is spoken of, nor the same quantity twice, `first_pressure` is
+   * the pressure. What is `initial_` is not so: it is the beginning of something that changes */
+  def alone(r: Reading, names: Set[String]): Reading =
+    val spoken = (r.known.keySet + r.target).filter(_ != "none")
+    def plain(x: String) = Some(x.stripPrefix(first)).filter(y => y != x && names(y)).getOrElse(x)
+    if spoken.exists(x => x.startsWith("second_") || x.startsWith("initial_") || x.startsWith("final_")) ||
+      spoken.map(plain).size < spoken.size then r
+    else r.copy(target = plain(r.target), known = r.known.map((n, q) => plain(n) -> q))
+  private val first = "first_"
   private def told(j: Json): Set[(String, String)] =
     j("known").list.map(k => k("name").string -> k("value").string).filter(_._1 != "none").toSet
   /** the numbers of a question that no value of a reading has; of `9.11*10^-31` the first part tells it */
@@ -182,7 +192,9 @@ object Exam:
   def value(told: String): Option[Quantity] =
     // `0 m/s (starts from rest)`: the remark is no value
     val said = told.replaceAll("\\s+\\([^)]*[A-Za-z]{2}[^)]*\\)\\s*$", "")
-    val latin = raised.replaceAllIn(letters.replaceAllIn(said, m => units.getOrElse(m.matched, m.matched)),
+    // `0.001 per second`, `5 metres per second`
+    val latin = raised.replaceAllIn(letters.replaceAllIn(said.replaceAll("\\s+per\\s+", "/"),
+        m => units.getOrElse(m.matched, m.matched)),
         m => "^" + m.matched.map(c => "-0123456789"("⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c))))
       .replace('·', '*').replace('⋅', '*').replace('×', '*').replaceAll("([0-9]),([0-9])", "$1.$2")
     // `1.67*10^-27 kg`, `3·10⁸ m/s`, `3e8 m/s`: written out, so no digit is lost
