@@ -81,7 +81,7 @@ object Reader:
     "W", "Pa", "kg/m^3", "kg*m/s", "kg*m^2", "m^3/s", "K", "J/kg", "J/kg/K", "J*s", "1/m", "W/m^2", "A",
     "V", "ohm", "C", "V/m", "mol", "kg/mol",
     // both ways to write one: a model that begins with `s` for `s^-1` and is not offered it ends with seconds
-    "s^-1", "m^-1", "J/mol", "J/(mol*K)", "J/K", "ohm*m", "N/C", "N*m^2/C^2", "J/m^3", "mol/m^3", "N/m^2")
+    "s^-1", "m^-1", "J/mol", "J/(mol*K)", "J/(kg*K)", "J/K", "ohm*m", "N/C", "N*m^2/C^2", "J/m^3", "mol/m^3", "N/m^2")
   private lazy val form = "{\"type\":\"array\",\"items\":{\"type\":\"object\"," +
     "\"properties\":{\"quote\":{\"type\":\"string\"}," +
     "\"kind\":{\"enum\":[\"fact\",\"rule\",\"formula\",\"example\"]},\"sentence\":{\"type\":\"string\"}," +

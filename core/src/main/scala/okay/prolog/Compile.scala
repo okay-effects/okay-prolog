@@ -205,7 +205,7 @@ object Compile:
         s"the words quoted do not say what the formula does (${words.take(3).mkString(", ")}): quote those that do")
   private val done: Map[String, (Vector[String], String)] = Map(
     "*" -> (Vector("times", "product", "multipl"), "*·⋅×"),
-    "/" -> (Vector("divided", "per ", "ratio", "rate", "over ", "quotient"), "/"),
+    "/" -> (Vector("divided", "per ", "ratio", "rate", "over ", "quotient", "inverse", "reciprocal"), "/"),
     "-" -> (Vector("minus", "difference", "less", "subtract", "change"), "-−"),
     "+" -> (Vector("sum", "plus", "total", "add", "and"), "+"),
     "^2" -> (Vector("square"), "²^"), "^3" -> (Vector("cube"), "³^"), "sqrt" -> (Vector("root"), "√"))
