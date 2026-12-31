@@ -359,6 +359,17 @@ class JoinSuite extends munit.FunSuite:
         when speed < 1/10 * speed_of_light @ proved("F").""")
     assertEquals(values(ask(force, "find(force, [mass = 1[kg], acceleration = 2[m/s^2], velocity = 5[m/s]], V)")),
       Set("2[N]"))
+    // the heat may be what is added or what is spent: neither trust goes for the other, and no chain takes both
+    val first = Joined.ready(rules("""
+      :- solver(law(change_in_inner_energy:"J", energy_added:"J", work_spent:"J"),
+        formula("change_in_inner_energy = energy_added - work_spent")) @ proved("U = Q - W").
+      :- solver(melt(heat:"J", mass:"kg", latent_heat:"J/kg"), formula("heat = mass * latent_heat")) @ proved("m").
+      :- same(heat, energy_added) when holds("added").
+      :- same(heat, work_spent) when holds("spent")."""))
+    val both = first.same.flatMap(_.when).collect { case Term.Struct("holds", Vector(Term.Text(c))) => c }.toSet
+    assertEquals(both, Set("added", "spent"))
+    assertEquals(values(ask(first, "find(change_in_inner_energy, [heat = 500[J], work_spent = 200[J]], V)",
+      yes = both)), Set("300[J]"))
     // nothing is found by calling the time a change in time
     val clock = Joined.ready(rules(""":- solver(a(change_in_velocity:"m/s", acceleration:"m/s^2", change_in_time:"s"),
       formula("change_in_velocity = acceleration * change_in_time")) @ proved("a").

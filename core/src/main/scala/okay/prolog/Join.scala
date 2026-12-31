@@ -506,10 +506,13 @@ object Joined:
     val pairs = wholes(r)
     val trusted = r.same.filter(_.when.nonEmpty)
     def parts(z: String) = pairs.collect { case p if p(z) => (p - z).head }.filter(p => !kind(z, p))
-    def meant(y: String, p: String) = starts(y, p) || trusted.exists(s => Set(s.a, s.b) == Set(y, p))
+    // of two trusts against each other, of the whole and of the part, neither goes for the other unless the names tell
+    // which is the wider: the heat is what was added, or what was spent, and no chain takes both
+    def meant(z: String, y: String, p: String) = starts(y, p) ||
+      kind(p, z) && trusted.exists(s => Set(s.a, s.b) == Set(y, p))
     s => s.when.nonEmpty && Vector((s.a, s.b), (s.b, s.a)).exists((z, y) =>
       !change_(z) && changed(y).fold(!kind(y, z))(c => !(kind(c, z) && kind(z, c))) &&
-        parts(z).exists(meant(y, _)))
+        parts(z).exists(meant(z, y, _)))
   /** the laws make the one some number of times the other, as a change of one energy is the loss of another: they are
    * not one quantity then */
   private def unlikes(r: Rules): Set[Set[String]] =
