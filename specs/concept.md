@@ -469,3 +469,18 @@ the program of quanta as it is, so `find` goes from the solver on by the book's 
 - **Names are to be those the reader takes.** `upper_level_number` was read as `level_number`; the beginning and the end,
   `initial_level_number` and `level_number`, are what it writes for any quantity.
 - The electronvolt was not among the units; it is now (okay-calc).
+- **Two names of one number.** That a question tells both numbers was taken for a yes: a crate a crane lifts got the
+  acceleration of a falling one, and a second power. Asked to think what acts there and whether the two would then be one
+  and the same, the judge was right on 13 of 13 such conditions (11 with the old words; chosen on those 13).
+
+Examined with the program of quanta, 2026-12-31 (r10):
+
+| sets | answerable | right | several, the right one among them | none | wrong |
+|---|---|---|---|---|---|
+| questions-14: waves, written before the last mends and seen after an earlier run | 13 | 12 | 0 | 1 | 0 |
+| questions-12, 13: quanta | 31 | 31 | 0 | 0 | 0 |
+| questions-5 to 11 | 124 | 123 | 0 | 0 | 1 (the loss written without its minus) |
+| questions, 2, 3, 4 and the Russian one | 53 | 46 | 4 | 2 | 1 (the sign of a force) |
+
+The older sets are as they were before the waves. Four questions of cranes and lifts still get a second value: the
+number for the acceleration is sometimes still granted.

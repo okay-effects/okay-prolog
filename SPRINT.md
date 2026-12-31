@@ -30,11 +30,13 @@
   where a place is counted from is a choice (`initial_position` is 0 unless told).
 - [x] P11 Quanta, as far as formulas go: photon energy, de Broglie, photoeffect, hydrogen levels: read (r5), joined to
       the physics there was, examined (concept.md §10, "Quanta").
-- [ ] P11b A numeric Schrödinger solver behind `facts` (`Waves`, `examples/physics/waves.pl`): levels, places, passages.
-      Written and tested; to do: the last exam (`runs/tools/examall.sh`), release, gateway.
+- [x] P11b A numeric Schrödinger solver behind `facts` (`Waves`, `examples/physics/waves.pl`): levels, places, passages.
+      Examined (r10, concept.md, "Waves") and released.
 - [ ] P11c The reader writes such clauses itself: a book's sentence about a well becomes a potential for the solver.
 - [ ] P8f A change where the quantity is zero at the end: `change = -1 * quantity`. A value that cannot be negative.
-- [ ] P9b Several books at once, `<model>+physics+chemistry`: their programs joined, their rows added.
+- [ ] P9b A shelf of books apart from the model: five small ones (`examples/books`), `+a+b`, `+books` chosen by the
+      question (okay-mlx `book-shelf`, okay-weft `books`). To do: read again (`runs/shelf/read.sh`), the shelf's questions
+      (`runs/tools/ask-shelf.scala`), the orchestrator with and without it.
 - [x] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).
 - [ ] P8a What the exams showed: a law's quote must name its values; verdicts by several
       askings; each exam run 3+ times and its reasons judged, on a new set of questions.
