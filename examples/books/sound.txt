@@ -1,0 +1,35 @@
+https://en.wikibooks.org/wiki/Physics_Study_Guide/Waves
+Physics Study Guide/Waves - Wikibooks, open books for an open world
+2026-12-31
+
+Wave speed is equal to the frequency times the wavelength.  It can be understood as how frequently a certain distance (the wavelength in this case) is traversed.
+f = (v)/(λ)
+Frequency is equal to speed divided by wavelength.
+T = (1)/(f)
+Period is equal to the inverse of frequency.
+
+# Variables
+λ: wavelength (m)
+v: wave speed (m/s)
+f: frequency (1/s), (Hz)
+T: period (s)
+
+# Definition of terms
+Wavelength (λ): The length of one wave, or the distance from a point on one wave to the same point on the next wave. Units: meters (m). In light, λ tells us the color.
+Wave speed (v): the speed at which the wave pattern moves. Units: meters per second, (m/s)
+Frequency of oscillation (f) (or just frequency): the number of times the wave pattern repeats itself in one second. Units: seconds^(-1) = (1/s) = hertz (Hz) In sound, f tells us the pitch. The inverse of frequecy is the period of oscillation.
+Period of oscillation (T) (or just period): duration of time between one wave and the next one passing the same spot.  Units: seconds (s). The inverse of the period is frequency. Use a capital, italic T and not a lowercase one, which is used for time.
+Amplitude (A): the maximum height of the wave measured from the average height of the wave (the wave’s center). Unit: meters (m)
+Image here
+The wave’s extremes, its peaks and valleys, are called antinodes. At the middle of the wave are points that do not move, called nodes.
+Examples of waves: Water waves, sound waves, light waves, seismic waves, shock waves, electromagnetic waves …
+
+# Doppler effect
+f' = f (v ± v_0)/(v ∓ v_s)
+f' is the observed frequency, f is the actual frequency, v is the speed of sound (v=336+0.6T), T is temperature in degrees Celsius  v_0 is the speed of the observer, and v_s is the speed of the source. If the observer is approaching the source, use the top operator (the +) in the numerator, and if the source is approaching the observer, use the top operator (the -) in the denominator. If the observer is moving away from the source, use the bottom operator (the -) in the numerator, and if the source is moving away from the observer, use the bottom operator (the +) in the denominator.
+
+# Example problems
+A. An ambulance, which is emitting a 400 Hz siren, is moving at a speed of 30 m/s towards a stationary observer. The speed of sound in this case is 339 m/s.
+f' = 400 Hz ( (339 + 0)/(339 - 30) )
+B. An M551 Sheridan, moving at 10 m/s is following a Renault FT-17 which is moving in the same direction at 5 m/s and emitting a 30 Hz tone. The speed of sound in this case is 342 m/s.
+f' = 30 Hz ( (342 + 10)/(342 + 5) )

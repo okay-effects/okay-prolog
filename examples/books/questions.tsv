@@ -1,0 +1,24 @@
+electricity	3 A	A lamp with a resistance of 4 ohm is connected to a 12 V supply. What current flows through it?
+electricity	600 C	A current of 5 A flows for 2 minutes. How much charge passes?
+electricity	2.4 ohm	Two resistors of 4 ohm and 6 ohm are joined in parallel. What is their total resistance?
+electricity	0.9 V	A battery with an internal resistance of 0.3 ohm gives a current of 3 A. How many volts are lost inside it?
+electricity	0.02247 N	Two small balls carry charges of 1*10^-6 C and 2.5*10^-6 C and are 1 m apart. With what force do they act on each other?
+electricity	24000 J	A heater of 800 W is switched on for 30 s. How much electrical energy does it use?
+gases	2.494 kPa	One mole of an ideal gas at 300 K fills a vessel of 1 m^3. What is its pressure?
+gases	200 kPa	A gas at 100 kPa fills 6 litres. It is pressed together to 3 litres at the same temperature. What is its pressure now?
+gases	3 L	A balloon holds 2 litres of gas at 300 K. It is heated to 450 K at the same pressure. What is its volume then?
+heat	83600 J	How much heat is needed to warm 0.5 kg of water by 40 K, if its specific heat capacity is 4180 J/(kg*K)?
+heat	668000 J	How much heat melts 2 kg of ice at its melting point, the specific latent heat of fusion being 334000 J/kg?
+heat	300 J	A gas is given 500 J of heat and does 200 J of work on its surroundings. By how much does its internal energy change?
+sound	1.7 m	What is the wavelength of a sound of 200 Hz that travels at 340 m/s?
+sound	0.02 s	A wave has a frequency of 50 Hz. What is its period?
+decay	125	A sample has 1000 undecayed nuclei with a half life of 8 days. How many are left after 24 days?
+decay	0.0231 s^-1	The half life of a substance is 30 s. What is its decay constant?
+decay	2000 Bq	A sample has 1*10^6 undecayed nuclei and a decay constant of 0.002 per second. What is its activity?
+electricity+heat	83.6 s	An electric heater takes 5 A at 200 V and gives all its energy to 0.5 kg of water with a specific heat capacity of 4180 J/(kg*K). In what time does the water become 40 K warmer?
+physics	0.327 kW	A crane lifts a crate of 100 kg by 10 m in 30 s at a steady speed. What is its power?
+physics	9 J	What is the kinetic energy of a body of 2 kg that moves at 3 m/s?
+physics	3.02*10^-19 J	What is the energy of a photon of light with a wavelength of 658 nm?
+-	-	Who wrote War and Peace?
+-	-	How many calories are there in an apple?
+-	-	What interest does a deposit of 1000 zł bring in a year at 5 %?

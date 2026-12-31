@@ -1,0 +1,66 @@
+https://en.wikibooks.org/wiki/General_Chemistry/Gas_Laws
+General Chemistry/Gas Laws - Wikibooks, open books for an open world
+2026-12-31
+
+
+
+# Gas Laws
+As the result of many different science experiments, several gas laws have been discovered.  These laws relate the various state variables of a gas.
+; State Variables of a Gas
+* Pressure(P) in mmHg, atm, kPa or torr
+* Volume (V) in L
+* Temperature (T) in K
+* Amount Of Substance (n)
+These gas laws can be used to compare two different gases, or determine the properties of a gas after one of its state variables have changed.
+(V)/(n) = constant
+(n_1)/(V_1) = (n_2)/(V_2)
+Avogadro's Law states that equal volumes of all ideal gases (at the same temperature and pressure) contain the same number of molecules.
+P × V = constant
+P_1 × V_1 = P_2 × V_2
+Boyle's Law states that equal pressure is inversely proportional to volume (when the temperature is constant).
+(V)/(T) = constant
+(V_1)/(T_1) = (V_2)/(T_2)
+Charles's Law states that volume is proportional to temperature (when the pressure is constant).  Remember that temperature must be measured in Kelvin.
+(P)/(T) = constant
+(P_1)/(T_1) = (P_2)/(T_2)
+Amontons's Law states that pressure is proportional to temperature (when the volume is constant).
+
+# Combined Gas Law
+Combining Charles' Law, Boyle's Law, and Amontons's Law gives us the combined gas law.
+(P × V)/(T) = constant
+For a gas with constant molar mass, the three other state variables are interrelated.
+(P_1 × V_1)/(T_1) = (P_2 × V_2)/(T_2)
+The Combined Gas Law can be used for any comparisons between gases.
+
+# Ideal Gas Law
+When Avogadro's Law is considered, all four state variables can be combined into one equation.  Furthermore, the "constant" that is used in the above gas laws becomes the Universal Gas Constant (R).
+To better understand the Ideal Gas Law, you should first see how it is derived from the above gas laws.
+V ∝ n and V ∝ (T)/(P)
+This is simply a restatement of Avogadro's Law and the Combined Gas Law.
+V ∝ (n × T)/(P)
+We can now combine the laws together.
+(V)/((n × T)/(P)) = R
+Let R be a constant, and write the proportion in the form of an equation.
+(P × V)/(n × T) = R
+Rearranging the fraction gives one form of the ideal gas law.
+The ideal gas law is the most useful law, and it should be memorized.  If you know the ideal gas law, you do not need to know any other gas laws, for it is a combination of all the other laws.  If you know any three of the four state variables of a gas, the unknown can be found with this law.  If you have two gases with different state variables, they can be compared.
+There are three ways of writing the ideal gas law, but all of them are simply algebraic rearrangements of each other.
+PV = nRT
+This is the most common form.
+(PV)/(nT) = R
+This form is useful for predicting the effects of changing a state variable.  To maintain a constant value of R, any change in the numerator must result in a proportional change in the denominator, and vice versa.  If, for example, the pressure is decreased in a constant-volume container, you can use this form to easily predict that the temperature must decrease.
+(P_1V_1)/(n_1T_1) = (P_2V_2)/(n_2T_2)
+Because R is the same constant for all gases, this equation can be used to relate two gases to each other.
+ Rules for Using the Ideal Gas Law
+* Always convert the temperature to kelvins (K).
+* Always convert mass to moles (mol).
+* Always convert volume to liters (L).
+* It is preferable to convert pressure to kilopascals (kPa). R, the Universal Gas Constant, would be 8.314 (L·kPa)/(mol·K).
+Rules for Using the Ideal Gas Law
+*Always convert the temperature to kelvins (K).
+*Always convert mass to moles (mol).
+*Always convert volume to liters (L).
+*It is preferable to convert pressure to kilopascals (kPa). R, the Universal Gas Constant, would be 8.314 (L·kPa)/(mol·K).
+
+# Kinetic Molecular Theory
+The Kinetic Molecular Theory attempts to explain the gas laws.  It describes the behavior of microscopic gas molecules to explain the macroscopic behavior of gases.  According to this theory, an ideal gas is composed of continually moving molecules of negligible volume. The molecules move in straight lines unless they collide into each other or the walls of their container.

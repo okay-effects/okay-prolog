@@ -1,0 +1,43 @@
+https://en.wikibooks.org/wiki/A-level_Physics/Forces,_Fields_and_Energy/Radioactivity
+A-level Physics/Forces, Fields and Energy/Radioactivity - Wikibooks, open books for an open world
+2026-12-31
+
+
+
+# Radioactive decay
+As radioactive materials emit radiation, the number of stable nuclei increase, and the number of unstable nuclei decrease. The substance is said to decay because it decreases in mass as particles and energy is given off.
+
+# Spontaneous radiation emission
+If we were to observe a single nucleus of an unstable atom, we would eventually see it decay. We won't be able to predict how long it would take for it to decay, and there is no way to tell if it is about to decay or not. It will be undecayed at one moment, and an instant later, it would have decayed. It is a spontaneous action. This is very strange to the way things are on the macroscopic level that we are used to, where we can see gradual changes or the build up to an event.
+Also, each atoms nucleus decays independently of any neighbouring atoms, because if you recall the relative distances and sizes of subatomic particles, there is an enormous amount of empty space between the nucleus and its orbiting electrons, which means that one nucleus cannot affect another.
+Since we cannot predict when a nucleus will decay, we have to find an average over a period of time.
+
+# The decay constant
+The decay constant is the probability that a particular nucleus will decay per unit time, and is denoted by the symbol λ. It can be found for a particular sample by measuring how many nuclei decay for a given length of time. So, if in a sample with 10,000 nuclei, 1000 were to decay in an hour, the probability of one particular nucleus decaying within an hour is 0.1, because only 10% of the nuclei decayed.
+The decay constant has the units s^(-1) in the SI system, but h^(-1), or even day^(-1) may be used. In the example above, the decay constant, λ, is equal to 0.1h^(-1).
+
+# Activity and count rate
+The activity of a radioactive substance is the number of nuclei that decay in a unit of time, or the rate of decay. Activity is measured in decays per second, and one decay per second is called one becquerel.
+If you know the decay constant of a particular substance, and the number of undecayed nuclei it has, you can find the activity for that material using the formula:
+A=λ N
+where A is the activity, λ is the decay constant, and N is the number of undecayed nuclei.
+As you can see, this would take us back to how we originally found the decay constant, and so you can how the two are related.
+When you are obtaining the activity of a sample with an experiment, you will hardly ever detect all of the radiation emitted. Some will be emitted where there are no detectors. The count rate, R, is the measurement from the experiment, which will be less than the activity of the sample. A can be calculated from R if you know the efficiency of the measuring device.
+
+# Exponential decay
+As a radioactive substance decays, the number of undecayed nuclei will decrease. Since there are less radioactive particles in the substance, the rate of radioactive particles emitted will decrease. A graph of the amount of substance against time will show an exponential curve, where the curve continually gets less steep as the rate of decay decreases.
+
+# Calculating decay
+The number of undecayed nuclei can be calculated with the following formula:
+N = N_0e^(-λ t)
+Where, N_0 is the number of undecayed at the start, λ is the decay constant, t is the time in seconds, and e, is the exponential function.
+Similarly, the count rate and activity can be found from the following equations:
+R = R_0e^(-λ t)
+A = A_0e^(-λ t)
+
+# Half-life
+The half life of a substance is the mean length of time it takes for half of its radioactive material to decay. If you look at the graph, you can see that the time on the horizontal axis for the number of undecayed nuclei to half is the same as the time for it to decrease from 50% to 25%, and from 25% to 12.5%.
+Half life is written as t_ (1)/(2), and is usually measured in seconds, but for materials that are more stable, it is common to state the half life in hours, days, or even years.
+If you consider that a substance with a short half life must decay quickly, and therefore must have a high decay constant, and that a substance with a long half life will have a low decay constant, you can relate the two using the equation:
+λ t_ (1)/(2) = ln 2 ≈ 0.693
+This is useful if you are only given either the half life or the decay constant and asked to find the other, as you can rearrange the equation to find the unknown value.

@@ -84,6 +84,9 @@ object Constants:
   val si: Rules = Rules.none.copy(defaults = Vector(
     ("speed_of_light", Rational(BigInt(299792458)), "m/s", "the metre is defined by it"),
     ("planck_constant", Rational(BigInt(662607015), BigInt(10).pow(42)), "J*s", "the kilogram is defined by it"),
-    ("elementary_charge", Rational(BigInt(1602176634), BigInt(10).pow(28)), "C", "the ampere is defined by it"))
+    ("elementary_charge", Rational(BigInt(1602176634), BigInt(10).pow(28)), "C", "the ampere is defined by it"),
+    ("boltzmann_constant", Rational(BigInt(1380649), BigInt(10).pow(29)), "J/K", "the kelvin is defined by it"),
+    ("gas_constant", Rational(BigInt("831446261815324"), BigInt(10).pow(14)), "J/(mol*K)",
+      "it is the Boltzmann constant for a mole, and both are exact by definition"))
     .map((name, value, unit, why) => Default(name, Quantity(value, Units.parse(unit).get.dim), None,
       Some(Source("said", why, "SI")))))
