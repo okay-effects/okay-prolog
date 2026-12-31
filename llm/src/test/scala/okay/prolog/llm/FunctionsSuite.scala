@@ -164,6 +164,10 @@ class FunctionsSuite extends munit.FunSuite:
       "\"frequency = 1 / period\",\"values\":[{\"name\":\"frequency\",\"unit\":\"1/s\"}," +
       "{\"name\":\"period\",\"unit\":\"s\"}]}]").head
     assert(law.contains("frequency:\"s^-1\""), law)
+    val gas = Reader.sentences("[{\"quote\":\"1/R = 1/r\",\"kind\":\"formula\",\"sentence\":" +
+      "\"1 / total_resistance = 1 / resistance\",\"values\":[{\"name\":\"total_resistance\",\"unit\":\"ohm\"}," +
+      "{\"name\":\"resistance\",\"unit\":\"ohm\"}]}]").head
+    assert(gas.startsWith(":- solver(total_resistance("), gas)
     assert(Reader.sentences("[{\"quote\":\"R = 1.1 per metre\",\"kind\":\"fact\",\"sentence\":" +
       "\"r_constant = 1.1[1/m]\",\"values\":[]}]").head.contains("1.1[m^-1]"))
   }

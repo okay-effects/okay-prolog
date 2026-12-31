@@ -37,7 +37,7 @@ A = A_0e^(-λ t)
 
 # Half-life
 The half life of a substance is the mean length of time it takes for half of its radioactive material to decay. If you look at the graph, you can see that the time on the horizontal axis for the number of undecayed nuclei to half is the same as the time for it to decrease from 50% to 25%, and from 25% to 12.5%.
-Half life is written as t_ (1)/(2), and is usually measured in seconds, but for materials that are more stable, it is common to state the half life in hours, days, or even years.
+Half life is written as t_(1/2), and is usually measured in seconds, but for materials that are more stable, it is common to state the half life in hours, days, or even years.
 If you consider that a substance with a short half life must decay quickly, and therefore must have a high decay constant, and that a substance with a long half life will have a low decay constant, you can relate the two using the equation:
-λ t_ (1)/(2) = ln 2 ≈ 0.693
+λ t_(1/2) = ln 2 ≈ 0.693
 This is useful if you are only given either the half life or the decay constant and asked to find the other, as you can rearrange the equation to find the unknown value.

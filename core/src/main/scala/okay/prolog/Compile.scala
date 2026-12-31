@@ -89,6 +89,10 @@ object Compile:
   /** the numbers written in a text; a digit of a name (`x2`), of a power or of a variable's number is none.
    * Scala Native's regex looks at nothing behind: the character before is a part of the match */
   private val digits = "(^|[^A-Za-z_#0-9.^])([0-9]+(\\.[0-9]+)?)".r
+  private def wordless(t: Term): Term = t match
+    case Term.Num(_) => Term.atom("number")
+    case Term.Struct(n, args) => Term.Struct(n, args.map(wordless))
+    case _ => t
   private def numerals(s: String): Vector[String] = digits.findAllMatchIn(s).map(_.group(2)).toVector
 
   /** WHAT THE TEXT ALLOWS: the words quoted are in it, its numbers are the quote's, its names are the passage's, and a
@@ -124,8 +128,8 @@ object Compile:
       // an equality says much in little
       _ <- check(flat(quote).length >= (if quote.contains('=') then 5 else 8) && flat(p.text).contains(flat(quote)),
         "the words quoted are not in the text")
-      _ <- numerals(inner.toString).filterNot(Set("0", "1", "2")).find(n =>
-        !inner.numbers.exists(Term.show(_).stripPrefix("-").startsWith(n)) && !numerals(quote).contains(n))
+      // a quantity is looked for whole, below: the digits of its unit are not the book's
+      _ <- numerals(wordless(inner).toString).filterNot(Set("0", "1", "2")).find(!numerals(quote).contains(_))
         .map(n => s"the number $n is not in the words quoted").toLeft(())
       _ <- check(inner.numbers.forall(q => Set("0", "1", "2")(Term.show(q)) || numbered(quote, q)),
         "a number, with its unit, is not in the words quoted")
@@ -209,6 +213,10 @@ object Compile:
   private def unnamed(name: String): Option[String] =
     if units(name.stripSuffix("s")) then Some(s"'$name' is a unit, not a quantity: how a unit is defined is no law")
     // `lorentz_gamma_factor` is called so in full words; `delta_time` is not
+    else if name.split('_').exists(_.forall(_.isDigit)) then
+      val one = name.replaceAll("_?[0-9]+", "")
+      Some(s"'$name' has a number in its name, say it in words: of one thing at two moments initial_$one and $one, " +
+        s"of two things first_$one and second_$one")
     else if name.length < 3 || name.split('_').count(p => p.length > 2 && !greek(p)) < 2 &&
         name.split('_').exists(greek) || name.split('_').exists(p => p.length == 1 || (p.length == 2 && !small(p))) then
       Some(s"'$name' is a letter: call the quantity in full words, as the passage does")
@@ -248,7 +256,8 @@ object Compile:
         else okay.calc.Units.parse(m.group(2)).fold(scaled(v, q.value))(u => u.dim == q.dim && v * u.scale == q.value ||
           scaled(v, q.value))) }
   private def scaled(v: Rational, of: Rational): Boolean =
-    !v.isZero && (Vector(1, 60, 3600, 86400, 31536000).exists(k => v * Rational(k) == of) ||
+    // `36 kilometres an hour`, `0.1 an hour`
+    !v.isZero && (Vector(1, 60, 3600, 86400, 31536000).exists(k => v * Rational(k) == of || v == of * Rational(k)) ||
       (-12 to 12).exists(k => v * Rational(10).pow(k) == of) || v * Rational(BigInt(5), BigInt(18)) == of)
 
   /** the names a term is made of, not its predicate's */

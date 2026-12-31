@@ -42,6 +42,9 @@ object Reader:
       |- A velocity and its size, the speed, are one quantity here: call both velocity.
       |- Only numbers: no vectors, integrals or derivatives. Of a formula with them, take the plain case the passage
       |  gives: a rate is one quantity divided by the time.
+      |- What the passage tells apart by a number is told apart in words. One thing at two moments, `P_1 V_1 = P_2 V_2`:
+      |  initial_pressure * initial_volume = pressure * volume. Two things of one kind, `q_1 q_2`: first_charge *
+      |  second_charge.
       |- A constant whose value the passage gives is a fact, an equality with its number: `rydberg_constant =
       |  number[unit]`. The formulas call it by the same name. Planck's is `planck_constant`.
       |- A number with a unit is 36[km], with a power of ten 6.0e-8[m]. Never compute: the numbers are the passage's.
@@ -75,9 +78,10 @@ object Reader:
   private[llm] def offered: Vector[String] = units.map(per)
   /** a unit is chosen: a model asked to write one writes `joule` */
   private val units = Vector("1", "m", "m^2", "m^3", "kg", "s", "m/s", "m/s^2", "1/s", "Hz", "N", "N/m", "N*m", "J",
-    "W", "Pa", "kg/m^3", "kg*m/s", "kg*m^2", "m^3/s", "K", "J/K", "J/kg", "J/kg/K", "J*s", "1/m", "W/m^2", "A",
-    "V", "ohm", "C", "V/m", "mol",
-    "kg/mol")
+    "W", "Pa", "kg/m^3", "kg*m/s", "kg*m^2", "m^3/s", "K", "J/kg", "J/kg/K", "J*s", "1/m", "W/m^2", "A",
+    "V", "ohm", "C", "V/m", "mol", "kg/mol",
+    // both ways to write one: a model that begins with `s` for `s^-1` and is not offered it ends with seconds
+    "s^-1", "m^-1", "J/mol", "J/(mol*K)", "J/K", "ohm*m", "N/C", "N*m^2/C^2", "J/m^3", "mol/m^3", "N/m^2")
   private lazy val form = "{\"type\":\"array\",\"items\":{\"type\":\"object\"," +
     "\"properties\":{\"quote\":{\"type\":\"string\"}," +
     "\"kind\":{\"enum\":[\"fact\",\"rule\",\"formula\",\"example\"]},\"sentence\":{\"type\":\"string\"}," +
@@ -125,7 +129,9 @@ object Reader:
         ofs.getOrElse(name(n), name(n)) -> u).distinct)
       val values = given_
       val places = values.map((n, u) => s"${name(n)}:${Term.text(u)}").mkString(", ")
-      s":- solver(${name(law.takeWhile(_ != '='))}($places), formula(${Term.text(law)}))"
+      // `1 / total_resistance = …`: a name begins with a letter
+      val called = name(law.takeWhile(_ != '=')).dropWhile(!_.isLetter)
+      s":- solver($called($places), formula(${Term.text(law)}))"
     // the condition and the book's words for it, which the judge looks for in the text
     val only = scala.util.Try(j("only_if")).toOption.collect { case o: Json.Obj => o }
       .map(o => compared(o, o("words").string.trim).getOrElse(

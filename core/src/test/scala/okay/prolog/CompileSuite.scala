@@ -37,6 +37,21 @@ class CompileSuite extends munit.FunSuite:
     assertEquals(a.quotes.size, 3)
   }
 
+  test("a number is the book's with its unit: one over an hour, a unit of many parts; two moments are said in words") {
+    val text = "The decay constant is equal to 0.1h^(-1). k: a constant, 8.988×10^(9) (N·m^(2)/C^(2)). " +
+      "For a gas the law is P_1 × V_1 = P_2 × V_2."
+    def why(s: String) = run(handle(Compile.book[Read](Vector(Passage("p", text)), mends = 0),
+      Handler.tail[Read, Pure, Book, Book](pure)([X] => (op: Read[X]) =>
+        op match { case Read.Propose(_, _, _) => Vector(s) }))).refused
+    assertEquals(why("decay_constant = 0.1[h^-1] @ stated(\"The decay constant is equal to 0.1h^(-1)\")"), Vector.empty)
+    assertEquals(why("coulomb_constant = 8.988e9[N*m^2/C^2] @ stated(\"k: a constant, 8.988×10^(9) (N·m^(2)/C^(2))\")"),
+      Vector.empty)
+    assert(why("coulomb_constant = 9.1e9[N*m^2/C^2] @ stated(\"k: a constant, 8.988×10^(9) (N·m^(2)/C^(2))\")").nonEmpty)
+    val gas = why(":- solver(pressure(pressure_1:\"Pa\", volume_1:\"m^3\", pressure_2:\"Pa\", volume_2:\"m^3\"), " +
+      "formula(\"pressure_1 * volume_1 = pressure_2 * volume_2\")) @ stated(\"the law is P_1 × V_1 = P_2 × V_2\")")
+    assert(gas.exists(_.why.contains("initial_pressure")), gas.toString)
+  }
+
   test("what the text does not allow is refused, and may be mended") {
     val bad = Vector(
       """whale(moby) @ stated("Moby is a big whale").""" -> "not in the text",

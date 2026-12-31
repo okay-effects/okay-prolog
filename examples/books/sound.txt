@@ -2,6 +2,7 @@ https://en.wikibooks.org/wiki/Physics_Study_Guide/Waves
 Physics Study Guide/Waves - Wikibooks, open books for an open world
 2026-12-31
 
+# Waves
 Wave speed is equal to the frequency times the wavelength.  It can be understood as how frequently a certain distance (the wavelength in this case) is traversed.
 f = (v)/(λ)
 Frequency is equal to speed divided by wavelength.
