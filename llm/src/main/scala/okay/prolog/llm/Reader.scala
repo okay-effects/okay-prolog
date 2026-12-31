@@ -231,7 +231,11 @@ object Reader:
               "in other cases too is no reason for a no."
           else "") + " Do not solve the question.\n"
         else s"May it be taken in this question that: $what?\n" +
-          "Do not solve the question. Say `no` only if what the question tells is against it.\n") +
+          (if Joined.ofOne(what) then
+            // that both numbers are told was reason enough for it: a crate a crane lifts does not fall
+            "Do not solve the question. Think of what happens there and of everything that acts there, a machine or a " +
+              "person too. Say `no` if the two would then not be one and the same, or if the question tells against it.\n"
+          else "Do not solve the question. Say `no` only if what the question tells is against it.\n")) +
         "Reply as {\"why\":\"…\",\"answer\":\"yes\"}, the reason in a few words."
       val schema = "{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\"},\"answer\":{\"enum\":" +
         "[\"yes\",\"no\"]}},\"required\":[\"why\",\"answer\"],\"additionalProperties\":false}"

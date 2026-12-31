@@ -53,7 +53,7 @@ object Exam:
           val k2 = by.get((y, x)).fold("none")(_._1)
           val kind = if k == "same" && k2 == "same" then "same" else "if"
           if kind == "same" then Same(x, y, None, Some(Source("said", s"$x is $y: $why")))
-          else Same(x, y, Some(Joined.holds(s"the number for $x is that for $y")), None) }
+          else Same(x, y, Some(Joined.holds(Joined.one(x, y))), None) }
         (same, rival) }
       .flatMap((same, rival) => settled(r.copy(same = r.same ++ same), said).map(Joined.ready).map(j =>
         j.copy(same = j.same.filterNot(s => s.when.nonEmpty && (rival(s.a, s.b) || rival(s.b, s.a))))))

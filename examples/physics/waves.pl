@@ -47,6 +47,9 @@ photon_between_levels(M, L, Up, Low, E) :- Up > Low, level_in_box(M, L, Up, A), 
 tunnelling(M, E, V, L, P) :- wave_through(well([piece(0[m], L, V)], 0[J], 0[J]), M, E, P)
   @ said("the wave goes through the barrier, and what passes is the probability", "waves").
 
+:- solver(stays_in_level(level_number:"1", initial_level_number:"1"), formula("level_number = initial_level_number"))
+  when holds("the particle stays in one level, and no photon is given out or taken in")
+  @ proved("the level a particle does not leave is the one it was in at the beginning", "waves").
 :- solver(place_in_box(width_of_well:"m", level_number:"1", beginning_of_region:"m", end_of_region:"m",
     probability_of_finding:"1"), facts([width_of_well, level_number, beginning_of_region, end_of_region]))
   when holds("a particle is in a box whose walls it cannot pass, places counted from one of the walls").

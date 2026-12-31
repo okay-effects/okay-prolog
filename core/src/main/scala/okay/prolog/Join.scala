@@ -231,6 +231,11 @@ object Joined:
 
   val ofLaw = "the law "
   val onlyIf = ", which it does only if: "
+  /** the condition that two names are one quantity in a question, as a person is asked of it */
+  def one(x: String, y: String): String = s"$numberFor$x$isThat$y"
+  def ofOne(condition: String): Boolean = condition.startsWith(numberFor) && condition.contains(isThat)
+  private val numberFor = "the number for "
+  private val isThat = " is that for "
 
   /** A PROGRAM MADE READY TO BE JOINED, in the language itself: a law no example proves is used only
    * where it is said to hold; an angle nobody gives is 0 where the directions are one; a change is the quantity where

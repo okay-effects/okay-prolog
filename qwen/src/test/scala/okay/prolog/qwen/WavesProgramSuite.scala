@@ -36,6 +36,12 @@ class WavesProgramSuite extends munit.FunSuite:
       0.1917)
   }
 
+  test("the level at the beginning is the level, where the particle stays in it") {
+    val first = s"$box, initial_level_number = 1, beginning_of_region = 0[m], end_of_region = 0.25[nm]"
+    one(find("probability_of_finding", first), 0.09085)
+    assertEquals(find("probability_of_finding", first, "stays in one level"), Vector.empty)
+  }
+
   test("a law goes on from the solver: the wavelength of the photon between two levels") {
     one(find("wavelength", s"$box, initial_level_number = 2, level_number = 1"), 1.099e-6)
     assertEquals(find("wavelength", s"$box, initial_level_number = 1, level_number = 2"), Vector.empty)
