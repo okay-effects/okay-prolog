@@ -1,39 +1,48 @@
 % PARTICLES AS WAVES, for the solver of the wave equation (`wave_level`, `wave_part`, `wave_through`).
 % Written by hand for this project, not read from a book: the solver computes, these clauses only name things.
 % The names `mass`, `spring_constant`, `energy_of_photon` are those of the books, so `find` joins them.
+% The equation knows nothing of relativity: a law that tells or takes an energy holds far below the rest energy, m c^2.
 
 :- effect(holds/1, said).
 :- same(mass, mass_of_electron) when holds("the only mass here is the mass of electron").
-:- default(mass_of_electron = 0.00000000000000000000000000000091093837[kg]) @ said("measured", "CODATA").
+% not known everywhere: in a question about light and metals it opens ways that are not asked for
+:- default(mass_of_electron = 0.00000000000000000000000000000091093837[kg])
+  when holds("the question is of an electron in a well or a box, on a spring or before a barrier, its mass not told")
+  @ said("measured", "CODATA").
 
 :- solver(level_in_box(mass:"kg", width_of_well:"m", level_number:"1", energy_of_level:"J"),
     facts([mass, width_of_well, level_number]))
-  when holds("a particle is held in a box or a well whose walls it cannot pass, infinitely high").
+  when holds("a particle is held in a box or a well whose walls it cannot pass, infinitely high"),
+    energy_of_level < 1/100 * mass * speed_of_light^2.
 level_in_box(M, L, N, E) :- wave_level(well([piece(0[m], L, 0[J])], wall, wall), M, N, E)
   @ said("the wave of a particle in a box is zero at its walls", "waves").
 
 :- solver(level_in_finite_well(mass:"kg", width_of_well:"m", depth_of_well:"J", level_number:"1",
     energy_of_level:"J"), facts([mass, width_of_well, depth_of_well, level_number]))
-  when holds("a particle is held in a well of finite depth, its energy counted from the bottom").
+  when holds("a particle is held in a well of finite depth, its energy counted from the bottom"),
+    energy_of_level < 1/100 * mass * speed_of_light^2.
 level_in_finite_well(M, L, V, N, E) :- wave_level(well([piece(0[m], L, 0[J])], V, V), M, N, E)
   @ said("outside a well of finite depth the wave dies away", "waves").
 
 :- solver(level_of_oscillator(mass:"kg", spring_constant:"N/m", level_number:"1", energy_of_level:"J"),
     facts([mass, spring_constant, level_number]))
-  when holds("a quantum particle is held by a spring or a force that grows with the distance, the lowest level is 1").
+  when holds("a quantum particle is held by a spring or a force that grows with the distance, the lowest level is 1"),
+    energy_of_level < 1/100 * mass * speed_of_light^2.
 level_of_oscillator(M, K, N, E) :- wave_level(field("1/2 * k * x^2", [k = K]), M, N, E)
   @ said("the energy of a spring, 1/2 k x^2, in the wave equation", "waves").
 
 :- solver(photon_between_levels(mass:"kg", width_of_well:"m", upper_level_number:"1", lower_level_number:"1",
     energy_of_photon:"J"), facts([mass, width_of_well, upper_level_number, lower_level_number]))
-  when holds("a particle in a box with walls it cannot pass goes from one level to another by one photon").
+  when holds("a particle in a box with walls it cannot pass goes from one level to another by one photon"),
+    energy_of_photon < 1/100 * mass * speed_of_light^2.
 photon_between_levels(M, L, Up, Low, E) :- Up > Low, level_in_box(M, L, Up, A), level_in_box(M, L, Low, B),
     E is A - B
   @ said("the photon carries the difference of the two levels", "waves").
 
 :- solver(tunnelling(mass:"kg", energy_of_particle:"J", height_of_barrier:"J", width_of_barrier:"m",
     probability_of_passing:"1"), facts([mass, energy_of_particle, height_of_barrier, width_of_barrier]))
-  when holds("a particle comes to a barrier of even height").
+  when holds("a particle comes to a barrier of even height"),
+    energy_of_particle < 1/100 * mass * speed_of_light^2.
 tunnelling(M, E, V, L, P) :- wave_through(well([piece(0[m], L, V)], 0[J], 0[J]), M, E, P)
   @ said("the wave goes through the barrier, and what passes is the probability", "waves").
 

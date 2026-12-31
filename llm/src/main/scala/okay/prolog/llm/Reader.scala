@@ -224,7 +224,8 @@ object Reader:
       val text = s"A question: $question\n\n" + (if what.startsWith(Joined.ofLaw) then
           s"May it be taken in this question that: $what?\nThink of everything that acts there, a machine or a person " +
           "too. What the question leaves unsaid may be taken in the law's favour; what it says may not be put " +
-          "aside. Do not solve the question.\n"
+          "aside. A law that holds more widely than is said here applies too: that is a yes. Do not solve the " +
+          "question.\n"
         else s"May it be taken in this question that: $what?\n" +
           "Do not solve the question. Say `no` only if what the question tells is against it.\n") +
         "Reply as {\"why\":\"…\",\"answer\":\"yes\"}, the reason in a few words."
