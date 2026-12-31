@@ -500,6 +500,21 @@ laws are joined for that question. Asked through the gateway's door, `+books`, 2
 Each set was asked once after the mends, and the model's judgements vary from asking to asking. What is not told is
 said, and the model's own words are marked. Most of it is of heat.
 
+Later the same day two causes were mended. Joining the names had struck out a true link, the heat is the energy added:
+the model had granted it and also "the heat is the work spent", and each put the other out. Now both stay with their
+conditions, and no chain takes both. And where a question tells watts and the chosen book measures none, the book that
+does is put beside it, by code. Asked again, and a fourth set, committed before it was asked:
+
+| questions | right | not told | wrong |
+|---|---|---|---|
+| first, 24 | 21 | 3 | 0 |
+| second, 26 | 25 | 1 | 0 |
+| third, 17 | 16 | 1 | 0 |
+| fourth, 17, new | 16 | 1 | 0 |
+
+One wording of the condition "two names are one quantity" was tried for the water that is only warmed, where the model
+says no because water widens: 22 of 25 cases with it and 22 without, so the old one stays.
+
 THE ORCHESTRATOR with the shelf and without it, five tasks, once each: 5 of 5 right both ways, 21.8 and 11.9 thousand
 tokens. It turned to the books once, was given two values and went on by itself. So the shelf did no harm to the answers
 there, and no good has been shown yet: these tasks the model does alone.

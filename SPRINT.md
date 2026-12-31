@@ -36,8 +36,8 @@
 - [ ] P8f A change where the quantity is zero at the end: `change = -1 * quantity`. A value that cannot be negative.
 - [x] P9b A shelf of books apart from the model: five small ones (`examples/books`), `+a+b`, `+books` chosen by the
       question (okay-mlx, okay-weft: `ORCH_BOOKS`). Measured: `specs/concept.md`, "A shelf".
-- [ ] P9d What the shelf leaves unanswered: heat and the change of internal energy not always taken for one; a heater's
-      power and time joined with the heat it gives; "h/λ = mc" said yes to of an electron, which gives a second value;
+- [ ] P9d What the shelf leaves unanswered (done: heat is the energy added; a heater's power and time): heat that only
+      warms, taken for the change of internal energy; `3 half lives`; resistors in parallel; "h/λ = mc" said yes to of an electron, which gives a second value;
       tasks on which the orchestrator needs a book (on five the model alone was as right).
 - [x] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).
 - [ ] P8a What the exams showed: a law's quote must name its values; verdicts by several
