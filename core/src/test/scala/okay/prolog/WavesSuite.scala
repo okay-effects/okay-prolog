@@ -85,7 +85,8 @@ class WavesSuite extends munit.FunSuite:
         1 / (1 + top * top * s * s / (4 * e * abs(top - e))))
     // a step: 4 k q / (k + q)^2
     val r = sqrt(0.5)
-    near(value(ask(s"wave_through(${well(piece(0, nm, 0), "0[J]", n(2e-19, "J"))}, ${n(m, "kg")}, ${n(4e-19, "J")}, V)")),
+    val step = well(piece(0, nm, 0), "0[J]", n(2e-19, "J"))
+    near(value(ask(s"wave_through($step, ${n(m, "kg")}, ${n(4e-19, "J")}, V)")),
       4 * r / pow(1 + r, 2))
   }
 
