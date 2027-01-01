@@ -602,8 +602,9 @@ object Joined:
     j.quantities.filterNot(_._2.isNone).map((x, d) => x -> j.quantities.collect {
       case (y, `d`) if y != x && !two(Set(x, y)) && !starts(x, y) && !starts(y, x) => y }).filter(_._2.nonEmpty)
 
-  /** what there is never less of than nothing: a way that gives it is no way */
-  private def positive(name: String) = Set("mass", "time")(name.split('_').last) && !change_(name)
+  /** what there is never less of than nothing: a way that gives it is no way. A height is counted up from
+   * where something began or from the ground */
+  private def positive(name: String) = Set("mass", "time", "height")(name.split('_').last) && !change_(name)
   /** the quantity `initial_velocity` is the beginning of */
   private def begun(name: String): Option[String] = Option.when(first(name))(name.stripPrefix(initial))
   /** no other name of `x`, nor a kind of it, but its change, or what is found by that */

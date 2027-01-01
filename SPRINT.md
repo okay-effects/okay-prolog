@@ -40,6 +40,13 @@
       warms, taken for the change of internal energy; `3 half lives`; resistors in parallel; "h/λ = mc" said yes to
       of an electron (said aside now where a fuller way is found); tasks on which the orchestrator is right only with
       a book (ten harder ones: 8 and 8 right, half the tokens with the books).
+- [ ] P9f Release 0.1.0 anew and install, with `examples/books/more` put to the books (electricity, physics). Before it
+      the 250 questions of physics and the sets of the shelf once more: what was mended after them is not in them.
+- [ ] P9g Left: a thing thrown up has a velocity of 0 where it is highest, and the reading leaves it out (no answer);
+      a lift's power with both signs; conditions granted in one run and not in another.
+- [ ] P9h The book chosen without a model, by the terms of its index and the units of the question (book-matrix): the
+      books needed are among the first 3 of 6 in 101 questions of 102, the first one in 77. For a long shelf.
+      The quantities so chosen: all needed in 169 of 234, in 27 names of 64, which is too few to go by.
 - [x] P9e The rule "the way that uses more of what is told is the answer": the four question sets of the shelf again,
       then release 0.1.0 anew and put the new physics on the gateway.
 - [x] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).

@@ -3,4 +3,4 @@
   when holds("it happens near the surface of the Earth: the question speaks of no other planet or place")
   @ stated("g: local acceleration due to gravity (on the earth’s surface, 9.8 m/s^(2))", "energy").
 :- same(acceleration, acceleration_due_to_gravity)
-  when holds("only gravity acts on the body: it falls or flies freely, and nothing lifts, pulls or holds it").
+  when holds("the body falls down freely: it is not thrown up, and nothing lifts, pulls or holds it").
