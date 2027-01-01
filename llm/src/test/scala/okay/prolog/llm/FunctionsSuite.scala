@@ -192,6 +192,34 @@ class FunctionsSuite extends munit.FunSuite:
       "velocity < 1 / 10 * c: 4[m/s] < 1 / 10 * 299792458[m/s]")
   }
 
+  test("what the question tells and no step used is said before the steps") {
+    val r = Rules.parse(""":- solver(work(work:"J", force:"N", way:"m"), formula("work = force * way"))
+      @ proved("Work is force by way").
+      :- solver(fall(energy:"J", mass:"kg", speed:"m/s"), formula("energy = mass * speed^2 / 2"))
+      @ proved("half of it").""").fold(w => fail(w), identity)
+    def why(more: String) = run(Llm.fake[Llm, Pure, Option[Told]](_ =>
+      "{\"known\":[{\"name\":\"force\",\"value\":\"5 N\"}," +
+      s"{\"name\":\"way\",\"value\":\"2 m\"}$more],\"target\":\"work\"}")(
+      Functions.byLaws[Llm](Program(r), "?"))).get.why()
+    assert(why("").startsWith("Steps:"), why(""))
+    val told = why(",{\"name\":\"mass\",\"value\":\"3 kg\"}")
+    assert(told.startsWith("Told in the question and not used: mass\n\nSteps:"), told)
+  }
+
+  test("of two ways the one that uses more of what is told is the answer, and the other is said aside") {
+    val r = Rules.parse(""":- solver(box(energy:"J", width:"m", push:"N"), formula("energy = width * push"))
+      @ proved("with no end").
+      :- solver(well(energy:"J", width:"m", push:"N", share:"1"), formula("energy = width * push * share"))
+      @ proved("with an end").""").fold(w => fail(w), identity)
+    def told(more: String) = run(Llm.fake[Llm, Pure, Option[Told]](_ =>
+      "{\"known\":[{\"name\":\"width\",\"value\":\"2 m\"},{\"name\":\"push\",\"value\":\"5 N\"}" + more +
+        "],\"target\":\"energy\"}")(Functions.byLaws[Llm](Program(r), "?"))).get
+    val t = told(",{\"name\":\"share\",\"value\":\"0.5\"}")
+    assertEquals((t.values, t.idle, t.unused), (Vector("5 J"), Vector("10 J"), Vector.empty))
+    assert(t.why().startsWith("Not taken, for it uses less of what the question tells: 10 J\n\nSteps:"), t.why())
+    assertEquals((told("").values, told("").idle), (Vector("10 J"), Vector.empty))
+  }
+
   test("a change with a minus is said as the loss it is") {
     def told(name: String, v: String) = Told(Exam.Reading(name, Map.empty), Answers(Vector(Answer(
       Map("Value" -> Parse.term(v).fold(w => fail(w), identity)), Vector.empty, Vector.empty)), Vector.empty))

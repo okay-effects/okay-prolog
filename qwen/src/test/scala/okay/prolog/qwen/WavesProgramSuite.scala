@@ -55,6 +55,11 @@ class WavesProgramSuite extends munit.FunSuite:
     assertEquals(find("wavelength", s"$box, initial_level_number = 1, level_number = 2"), Vector.empty)
   }
 
+  test("the photon of a well of finite depth, and not that of an endless one") {
+    val well = "width_of_well = 1[nm], depth_of_well = 5[eV], initial_level_number = 3, level_number = 1"
+    one(find("wavelength", well, "infinitely high"), 588.327e-9)
+  }
+
   test("near the rest energy the equation does not hold, and nothing is told") {
     assertEquals(find("energy_of_level", "width_of_well = 0.001[nm], level_number = 1"), Vector.empty)
   }

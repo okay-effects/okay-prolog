@@ -80,8 +80,11 @@ final case class Predicate(key: Key, about: String, places: Vector[(String, Stri
 /** what is said to the person: `own`, the model's words and not the program's; `log`, the goals asked and answered */
 final case class Spoken(text: String, log: Vector[String], own: Boolean)
 
-/** WHAT THE LAWS TOLD, in the program's own words: no word of it is a model's */
-final case class Told(reading: Exam.Reading, answers: Answers):
+/** WHAT THE LAWS TOLD, in the program's own words: no word of it is a model's.
+ * `unused`: what the question tells and no step has used: a well of a told depth answered as one without end shows
+ * here. `idle`: the values of ways that leave out more of what is told than the way that is the answer */
+final case class Told(reading: Exam.Reading, answers: Answers, unused: Vector[String] = Vector.empty,
+    idle: Vector[String] = Vector.empty):
   val name: String = reading.target.replace('_', ' ')
   val values: Vector[String] =
     answers.ways.map(_.values("Value")).collect { case Term.Num(q) => Functions.written(q) }.distinct
@@ -102,7 +105,10 @@ final case class Told(reading: Exam.Reading, answers: Answers):
     case more => s"The program gives more than one value for the $name: ${more.mkString(", ")}."
 
   /** WHY, for a person: of each value its steps, what was taken to be so, and the book's words */
-  def why(titles: Told.Titles = Told.english): String = answers.ways.map { w =>
+  def why(titles: Told.Titles = Told.english): String = (if unused.isEmpty then "" else
+    s"${titles.unused} ${unused.map(_.replace('_', ' ')).mkString(", ")}\n\n") +
+    (if idle.isEmpty then "" else s"${titles.idle} ${idle.mkString(", ")}\n\n") +
+    answers.ways.map { w =>
     val value = w.values.get("Value").collect { case Term.Num(q) if values.size > 1 =>
       s"**$name = ${Functions.written(q)}**\n\n" }.getOrElse("")
     def list(title: String, all: Vector[String]) =
@@ -119,10 +125,14 @@ final case class Told(reading: Exam.Reading, answers: Answers):
 
 object Told:
   /** the words around the reasons; the reasons themselves are the program's and the book's, in their language */
-  final case class Titles(steps: String, taken: String, laws: String, book: String)
-  val english: Titles = Titles("Steps:", "Taken to be so:", "the laws below apply to what happens", "The book:")
-  val russian: Titles = Titles("Шаги:", "Принято, что:", "законы ниже действуют в этом случае", "Книга:")
-  val ukrainian: Titles = Titles("Кроки:", "Прийнято, що:", "закони нижче діють у цьому випадку", "Книга:")
+  final case class Titles(steps: String, taken: String, laws: String, book: String, unused: String,
+      idle: String)
+  val english: Titles = Titles("Steps:", "Taken to be so:", "the laws below apply to what happens", "The book:",
+    "Told in the question and not used:", "Not taken, for it uses less of what the question tells:")
+  val russian: Titles = Titles("Шаги:", "Принято, что:", "законы ниже действуют в этом случае", "Книга:",
+    "Сказано в вопросе и не использовано:", "Не принято, ибо использует меньше сказанного в вопросе:")
+  val ukrainian: Titles = Titles("Кроки:", "Прийнято, що:", "закони нижче діють у цьому випадку", "Книга:",
+    "Сказано в питанні й не використано:", "Не прийнято, бо використовує менше сказаного в питанні:")
   def titles(question: String): Titles =
     if question.exists("іїєґІЇЄҐ".contains(_)) then ukrainian
     else if question.exists(c => c >= 'а' && c <= 'я') then russian else english
@@ -252,7 +262,21 @@ object Functions:
     if !joins(program.rules) then pure(None)
     else Exam.read[R](names, question, Exam.fitting(program.rules.joined.quantities)).flatMap(r =>
       if r.target == "none" then pure(None)
-      else program.ask[R](r.goal)(Reader.holds[R](question)).map(a => Some(Told(r, a))))
+      else program.ask[R](r.goal)(Reader.holds[R](question)).map(a => Some(weighed(program.rules, r, a))))
+
+  /** A QUESTION TELLS WHAT MATTERS: a way that uses all another one does, and more of what is told, is the answer, and
+   * the other is said aside: a well of a told depth is not one without end. Ways that use different things are equal */
+  private def weighed(rules: Rules, r: Exam.Reading, a: Answers): Told =
+    def uses(w: Answer): Set[String] =
+      val by = w.steps.flatMap(_.split(" by ").lift(1)).toSet
+      val spoken = rules.solvers.toVector.filter(d => by(d._1.name)).map(_._2.term.toString) ++ w.steps
+      r.known.keySet.filter(n => spoken.exists(s"\\b$n\\b".r.findFirstIn(_).nonEmpty))
+    val ways = a.ways.map(w => w -> uses(w))
+    val (best, less) = ways.partition((_, u) => !ways.exists((_, v) => u.subsetOf(v) && u != v))
+    val told = Told(r, a.copy(ways = best.map(_._1)))
+    val aside = Told(r, a.copy(ways = less.map(_._1))).values.filterNot(told.values.contains)
+    told.copy(unused = if best.isEmpty then Vector.empty else (r.known.keySet -- best.flatMap(_._2)).toVector.sorted,
+      idle = aside)
 
   /** whether there are laws to join: then `byLaws` reads the question */
   def joins(rules: Rules): Boolean = laws(rules).size >= 2

@@ -7,7 +7,8 @@
 :- same(mass, mass_of_electron) when holds("the only mass here is the mass of electron").
 % not known everywhere: in a question about light and metals it opens ways that are not asked for
 :- default(mass_of_electron = 0.00000000000000000000000000000091093837[kg])
-  when holds("the question is of an electron in a well or a box, on a spring or before a barrier, its mass not told")
+  when
+    holds("the question is of an electron in a well or a box, on a spring or before a barrier, and no other mass is told")
   @ said("measured", "CODATA").
 
 :- solver(level_in_box(mass:"kg", width_of_well:"m", level_number:"1", energy_of_level:"J"),
@@ -33,10 +34,19 @@ level_of_oscillator(M, K, N, E) :- wave_level(field("1/2 * k * x^2", [k = K]), M
 
 :- solver(photon_between_levels(mass:"kg", width_of_well:"m", initial_level_number:"1", level_number:"1",
     energy_of_photon:"J"), facts([mass, width_of_well, initial_level_number, level_number]))
-  when holds("a particle in a box with walls it cannot pass goes from one level to another by one photon"),
+  when holds("a particle in a box, its walls infinitely high, goes from one level to another by one photon"),
     energy_of_photon < 1/100 * mass * speed_of_light^2.
 photon_between_levels(M, L, Up, Low, E) :- Up > Low, level_in_box(M, L, Up, A), level_in_box(M, L, Low, B),
     E is A - B
+  @ said("the photon carries the difference of the two levels", "waves").
+
+:- solver(photon_between_levels_of_finite_well(mass:"kg", width_of_well:"m", depth_of_well:"J",
+    initial_level_number:"1", level_number:"1", energy_of_photon:"J"),
+    facts([mass, width_of_well, depth_of_well, initial_level_number, level_number]))
+  when holds("a particle in a well of finite depth goes from one level to another by one photon"),
+    energy_of_photon < 1/100 * mass * speed_of_light^2.
+photon_between_levels_of_finite_well(M, L, V, Up, Low, E) :- Up > Low, level_in_finite_well(M, L, V, Up, A),
+    level_in_finite_well(M, L, V, Low, B), E is A - B
   @ said("the photon carries the difference of the two levels", "waves").
 
 % before the barrier, where nothing holds it, all its energy is that of motion. Not said by `same`: the energy of a
