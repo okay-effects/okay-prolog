@@ -70,26 +70,35 @@ import scala.math.*
       "electrons " +
       "set free, in km/s?", sqrt(2 * (h * c / (200 * nm) - 4.3 * e) / m) / 1000))
   val two = Vector[(String, String, Double)](
-    ("well-3", "An electron is held in a well 1.5 nm wide and 3 eV deep. How high above the bottom of the well does its " +
+    ("well-3", "An electron is held in a well 1.5 nm wide and 3 eV deep. How high above the bottom of the well " +
+      "does its " +
       "third level lie, in electronvolts?", level(1.5 * nm, 3 * e, 3) / e),
-    ("well-light", "An electron in a well 1 nm wide and 5 eV deep falls from its third level to its first and sends out " +
+    ("well-light", "An electron in a well 1 nm wide and 5 eV deep falls from its third level to its first and " +
+      "sends out " +
       "one photon. Find the photon's wavelength in nanometres.",
       h * c / (level(nm, 5 * e, 3) - level(nm, 5 * e, 1)) / nm),
-    ("thrown", "100000 electrons, each with a kinetic energy of 1.5 eV, come one by one to a barrier 2 eV high and 0.8 nm " +
-      "wide. How many of them are thrown back on average?", 1e5 * (1 - through(1.5 * e, 2 * e, 0.8 * nm))),
-    ("slow", "What is the probability that an electron with an energy of 0.5 eV gets through a barrier 1.5 eV high and " +
+    ("thrown", "100000 electrons, each with a kinetic energy of 1.5 eV, come one by one to a barrier 2 eV high and " +
+      "0.8 nm " +
+      "wide. All but how many of them are thrown back, on average?", 1e5 * through(1.5 * e, 2 * e, 0.8 * nm)),
+    ("slow", "What is the probability that an electron with an energy of 0.5 eV gets through a barrier 1.5 eV high " +
+      "and " +
       "0.25 nm wide?", through(0.5 * e, 1.5 * e, 0.25 * nm)),
-    ("middle", "A particle is on the third level of a box 2 nm wide whose walls it cannot pass. How probable is it, in " +
+    ("middle", "A particle is on the third level of a box 2 nm wide whose walls it cannot pass. How probable is " +
+      "it, in " +
       "percent, to find it between 0.9 nm and 1.1 nm from a wall?", 100 * part(2, 3, 0.9, 1.1)),
-    ("brakes", "A car of 1200 kg goes at 25 m/s on a level road and brakes with a constant force of 6000 N. How far does " +
+    ("brakes", "A car of 1200 kg goes at 25 m/s on a level road and brakes with a constant force of 6000 N. How " +
+      "far does " +
       "it go until it stops, in metres?", 1200.0 * 25 * 25 / 2 / 6000),
-    ("ice", "An electric heater takes 2 A from 230 V and all its energy melts ice, the specific latent heat of which is " +
+    ("ice", "An electric heater takes 2 A from 230 V and all its energy melts ice, the specific latent heat of " +
+      "which is " +
       "334000 J/kg. How many grams of ice melt in 5 minutes?", 2.0 * 230 * 300 / 334000 * 1000),
-    ("bottle", "0.5 mol of an ideal gas is shut in a bottle of 0.01 m^3 at 300 K and is then warmed to 450 K. What is its " +
+    ("bottle", "0.5 mol of an ideal gas is shut in a bottle of 0.01 m^3 at 300 K and is then warmed to 450 K. What " +
+      "is its " +
       "pressure then, in kPa?", 0.5 * 8.31446261815324 * 450 / 0.01 / 1000),
     ("matter", "An electron at rest gets a kinetic energy of 150 eV. What is its de Broglie wavelength, in nanometres?",
       h / sqrt(2 * m * 150 * e) / nm),
-    ("half", "The activity of a sample is 9600 Bq, its half life is 6 hours. What was its activity 18 hours earlier, in Bq?",
+    ("half", "The activity of a sample is 9600 Bq, its half life is 6 hours. What was its activity 18 hours " +
+      "earlier, in Bq?",
       9600.0 * 8))
   def put(out: String, all: Vector[(String, String, Double)]) =
     Files.writeString(Path.of(out), all.map((id, q, w) => s"""{"id":"$id","prompt":"$q","want":$w}""").mkString("",
