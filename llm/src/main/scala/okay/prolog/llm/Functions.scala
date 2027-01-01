@@ -262,7 +262,30 @@ object Functions:
     if !joins(program.rules) then pure(None)
     else Exam.read[R](names, question, Exam.fitting(program.rules.joined.quantities)).flatMap(r =>
       if r.target == "none" then pure(None)
-      else program.ask[R](r.goal)(Reader.holds[R](question)).map(a => Some(weighed(program.rules, r, a))))
+      else found[R](program, question, r).map(Some(_)))
+
+  /** WHAT IS TOLD IN THE MEASURE OF ANOTHER QUANTITY, "after 3 half lives", is that many of it. If the other is not
+   * told, two different values are put for it: what comes out the same of both does not depend on it, and is the
+   * answer; what does not is not known */
+  private def found[R[_]](program: Program, question: String, r: Exam.Reading)(using In[Llm, R]): Told ! R =
+    def ask(r: Exam.Reading) = program.ask[R](r.goal)(Reader.holds[R](question)).map(weighed(program.rules, r, _))
+    def put(r: Exam.Reading) = r.copy(known = r.known ++ r.counts.flatMap { case (n, (k, of)) =>
+      r.known.get(of).map(q => n -> q.copy(value = q.value * k)) })
+    val dims = program.rules.joined.quantities.toMap
+    val open = r.counts.values.map(_._2).toVector.distinct.sorted.filterNot(r.known.contains).filter(dims.contains)
+    if open.isEmpty then ask(put(r)) else
+      def at(v: Int) = ask(put(r.copy(known = r.known ++ open.map(n =>
+        n -> okay.calc.Quantity(okay.calc.Rational(BigInt(v)), dims(n))))))
+      at(1).flatMap(one => at(3).map { other =>
+        def value(w: Answer) = w.values.get("Value").collect { case Term.Num(q) => q }
+        val same = one.answers.ways.filter(w => value(w).exists(a =>
+          other.answers.ways.flatMap(value).exists(Joined.near(a, _))))
+        val why = open.map(n => s"$n is not told")
+        one.copy(reading = r, answers = Answers(same.map(w => w.copy(steps =
+          open.map(n => s"$n may be any: the answer is the same") ++
+            w.steps.filterNot(s => open.exists(s.startsWith)))),
+          if same.isEmpty then (one.answers.open ++ why).distinct else one.answers.open),
+          idle = if same.isEmpty then Vector.empty else one.idle) })
 
   /** A QUESTION TELLS WHAT MATTERS: a way that uses all another one does, and more of what is told, is the answer, and
    * the other is said aside: a well of a told depth is not one without end. Ways that use different things are equal */

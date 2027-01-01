@@ -220,6 +220,77 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals((told("").values, told("").idle), (Vector("10 J"), Vector.empty))
   }
 
+  test("a value told in the measure of another: what does not depend on the other is the answer") {
+    val r = Rules.parse(""":- solver(left(left:"1", initial_left:"1", decay_constant:"s^-1", time:"s"),
+      formula("left = initial_left * exp(-decay_constant * time)")) @ proved("it decays").
+      :- solver(rate(rate:"s^-1", left:"1", decay_constant:"s^-1"), formula("rate = left * decay_constant"))
+      @ proved("the rate").
+      :- solver(half(decay_constant:"s^-1", half_life:"s"), formula("decay_constant * half_life = 0.693"))
+      @ proved("the half life").""").fold(w => fail(w), identity)
+    def told(target: String, more: String = "") = run(Llm.fake[Llm, Pure, Option[Told]](_ =>
+      "{\"known\":[{\"name\":\"initial_left\",\"value\":\"8000\"},{\"name\":\"time\",\"value\":\"3 half lives\"}" +
+        more + s"],\"target\":\"$target\"}")(Functions.byLaws[Llm](Program(r), "3 half lives of 8000"))).get
+    assertEquals(told("left").values, Vector("1000.44"))
+    assert(told("left").why().contains("half life may be any: the answer is the same") ||
+      told("left").why().contains("half_life may be any: the answer is the same"), told("left").why())
+    assertEquals(told("rate").values, Vector.empty)
+    assert(told("rate").open.contains("half_life is not told"), told("rate").open.toString)
+    assertEquals(told("left", ",{\"name\":\"half_life\",\"value\":\"10 s\"}").values, Vector("1000.44"))
+    assertEquals(Exam.counted("three half-lives", Vector("time", "half_life")).map(_._2), Some("half_life"))
+    assertEquals(Exam.counted("3 apples", Vector("time", "half_life")), None)
+  }
+
+  test("where a book says when two names are one quantity, nothing looser is asked") {
+    def same(more: String) = Joined.ready(Rules.parse(s""":- solver(force(force:"N", mass:"kg", acceleration:"m/s^2"),
+      formula("force = mass * acceleration")) @ proved("Newton").
+      :- solver(weight(weight:"N", mass:"kg", acceleration_due_to_gravity:"m/s^2"),
+      formula("weight = mass * acceleration_due_to_gravity")) @ proved("weight").
+      :- same(acceleration, acceleration_due_to_gravity)
+      when holds("the number for acceleration is that for acceleration_due_to_gravity"). $more""")
+      .fold(w => fail(w), identity)).same.filter(s => s.a == "acceleration" || s.b == "acceleration")
+      .flatMap(_.when).map(_.toString)
+    assert(same("").exists(_.contains("the only acceleration here")), same("").toString)
+    assertEquals(same(":- same(acceleration, acceleration_due_to_gravity) when holds(\"it falls freely\")."),
+      Vector("holds(\"it falls freely\")"))
+  }
+
+  test("a law of a row that goes on is the law of two, and of three") {
+    val r = Joined.ready(Rules.parse(""":- solver(total(total_resistance:"ohm", first_resistance:"ohm",
+      second_resistance:"ohm", nth_resistance:"ohm"),
+      formula("1 / total_resistance = 1 / first_resistance + 1 / second_resistance + 1 / nth_resistance"))
+      @ proved("in parallel").
+      :- solver(ohm(voltage:"V", current:"A", total_resistance:"ohm"), formula("voltage = current * total_resistance"))
+      @ proved("Ohm").""").fold(w => fail(w), identity))
+    assertEquals(Joined.ready(r), r)
+    def told(more: String) = run(Llm.fake[Llm, Pure, Option[Told]](_ =>
+      "{\"known\":[{\"name\":\"first_resistance\",\"value\":\"4 ohm\"},{\"name\":\"second_resistance\"," +
+        "\"value\":\"12 ohm\"}" + more + "],\"target\":\"total_resistance\"}")(
+      Functions.byLaws[Llm](Program(r), "4 12 6"))).get
+    assertEquals(told("").values.map(_.takeWhile(_ != ' ')), Vector("3"))
+    val three = told(",{\"name\":\"third_resistance\",\"value\":\"6 ohm\"}")
+    assertEquals((three.values.map(_.takeWhile(_ != ' ')), three.idle.map(_.takeWhile(_ != ' '))),
+      (Vector("2"), Vector("3")))
+  }
+
+  test("a zero the question has no number for stands only on words of the question") {
+    val none = "there is no velocity: something is at rest, begins from rest, stops, or gets none"
+    def read(question: String, words: String, which: String = none) =
+      val replies = Iterator("{\"known\":[{\"name\":\"velocity\",\"value\":\"0 m/s\"}],\"target\":\"power\"}",
+        s"{\"words\":\"$words\",\"which\":\"$which\"}")
+      run(Llm.fake[Llm, Pure, Exam.Reading](_ => replies.next())(
+        Exam.read[Llm](Vector("power", "velocity"), question))).known.keySet
+    assertEquals(read("A winch lifts a load at a steady speed.", "at a steady speed",
+      "the velocity stays the same, and how great it is is not told"), Set.empty[String])
+    assertEquals(read("A winch lifts a load at a steady speed.", "the load is at rest"), Set.empty[String])
+    assertEquals(read("A load, at rest first, is lifted.", "At rest"), Set("velocity"))
+    // it was 7 m/s before: that it is 0 then is not asked
+    val up = run(Llm.fake[Llm, Pure, Exam.Reading](_ => "{\"known\":[{\"name\":\"initial_velocity\",\"value\":" +
+      "\"7 m/s\"},{\"name\":\"velocity\",\"value\":\"0 m/s\"}],\"target\":\"height\"}")(
+      Exam.read[Llm](Vector("height", "velocity", "initial_velocity"), "Thrown up at 7 m/s, how high does it go?")))
+    assertEquals(up.known.keySet, Set("velocity", "initial_velocity"))
+    assertEquals(read("A load moves at 0 m/s.", "none"), Set("velocity"))
+  }
+
   test("a change with a minus is said as the loss it is") {
     def told(name: String, v: String) = Told(Exam.Reading(name, Map.empty), Answers(Vector(Answer(
       Map("Value" -> Parse.term(v).fold(w => fail(w), identity)), Vector.empty, Vector.empty)), Vector.empty))
@@ -283,6 +354,7 @@ class FunctionsSuite extends munit.FunSuite:
         "3*10^8 m/s" -> "300000000 m/s", "2.5·10⁻³ kg" -> "0.0025 kg", "1.5e3 J" -> "1500 J",
         "0.5c" -> "149896229 m/s", "5 C" -> "5 C",
         "12 секунд" -> "12 s", "5 joules" -> "5 J", "20 с⁻¹" -> "20 s^-1", "12 Гц" -> "12 Hz",
+        "960 counts per second" -> "960 s^-1",
         "0.001 per second" -> "0.001 s^-1", "5 metres per second" -> "5 m/s", "20 J per kg" -> "20 J/kg",
         "20 ohms" -> "20 ohm", "12 volts" -> "12 V", "3 amperes" -> "3 A", "50 kelvin" -> "50 K", "2 moles" -> "2 mol",
         "5 вольт" -> "5 V", "10 ом" -> "10 ohm", "300 кельвинов" -> "300 K") do

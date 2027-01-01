@@ -1,0 +1,15 @@
+electricity	4 ohm	Resistors of 12 ohm and 6 ohm are connected in parallel. Find the resistance of the pair.
+electricity	2 ohm	Three resistors, 4 ohm, 6 ohm and 12 ohm, are joined in parallel. What is their total resistance?
+electricity	12 ohm	A resistor of 3 ohm and one of 9 ohm stand in series. What is the total resistance?
+electricity	10 ohm	Resistors of 2 ohm, 3 ohm and 5 ohm are put one after another in series. What resistance do they have together?
+electricity	1 V	A current of 2.5 A flows from a battery whose internal resistance is 0.4 ohm. What are the lost volts?
+electricity	0.8 V	The EMF of a battery is 9 V, and the potential difference at its ends is 8.2 V while it gives a current. How many volts are lost inside it?
+decay	256	There were 4096 undecayed nuclei in a sample at first. How many of them are undecayed after 4 half lives?
+decay	125	The half life of a substance is 6 hours and a sample has 500 undecayed nuclei. How many are left when two half lives have passed?
+decay	30 s^-1	A counter showed 960 counts per second at first. What is the count rate after five half-lives?
+-	-	Three half lives of a radioactive substance have passed. How many seconds is that?
+physics	0.294 kW	A winch lifts a load of 50 kg by 12 m in 20 s at a steady speed. What is its power?
+physics	147 J	How much potential energy due to gravity does a stone of 3 kg have at a height of 5 m above the ground?
+physics	80 J	On the Moon the acceleration due to gravity is 1.6 m/s^2. What is the potential energy of a body of 10 kg at a height of 5 m there?
+-	-	On an unknown planet a body of 4 kg is raised by 3 m. How much potential energy due to gravity does it gain?
+electricity+heat	15 K	A kettle of 1500 W works for 84 s and all its energy warms 2 kg of water, specific heat capacity 4200 J/(kg*K). By how much does the water's temperature rise?

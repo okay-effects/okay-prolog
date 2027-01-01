@@ -235,12 +235,22 @@ object Joined:
   def one(x: String, y: String): String = s"$numberFor$x$isThat$y"
   def ofOne(condition: String): Boolean = condition.startsWith(numberFor) && condition.contains(isThat)
   private val numberFor = "the number for "
+  /** a condition of two names put by the language, and not by a book */
+  private def made(condition: String): Boolean = ofOne(condition) || condition.startsWith("the only ") ||
+    condition.endsWith(" is zero at the beginning")
   private val isThat = " is that for "
 
   /** A PROGRAM MADE READY TO BE JOINED, in the language itself: a law no example proves is used only
    * where it is said to hold; an angle nobody gives is 0 where the directions are one; a change is the quantity where
    * it begins from nothing. What two books call one thing is said besides, by `same` */
-  def ready(r: Rules): Rules =
+  def ready(read: Rules): Rules =
+    val rowed = rows(read)
+    // where a book itself says when two names are one quantity, nothing looser is asked of the two
+    val said = rowed.same.filter(_.when.exists { case Term.Struct("holds", Vector(Term.Text(c))) => !made(c)
+      case _ => false }).map(s => Set(s.a, s.b)).toSet
+    def looser(s: Same) = said(Set(s.a, s.b)) &&
+      s.when.exists { case Term.Struct("holds", Vector(Term.Text(c))) => made(c); case _ => false }
+    val r = rowed.copy(same = rowed.same.filterNot(looser))
     def words(d: Declared) = d.sign match
       case Term.Struct(_, _ :+ Term.Struct(_, Vector(Term.Text(f)))) => f
       case t => t.toString
@@ -288,7 +298,7 @@ object Joined:
     val heavy = wholes(whole).filter(p => (p & stays).nonEmpty).flatten -- stays
     def moves(s: Same) = !stays(s.a) && !stays(s.b) && first(s.a) == first(s.b) &&
       ((!heavy(s.a) && !heavy(s.b)) || (kind(s.a, s.b) && kind(s.b, s.a)))
-    val known = changes(whole).filter(moves)
+    val known = changes(whole).filter(moves).filterNot(looser)
     // "work = change_in_energy": that the work is the energy says that there was none at first, and is asked so
     val round = laws.values.map(_.solver).collect { case Formula(_, Expr.Var(x), Expr.Var(c)) if change_(c) => x -> c }
       .flatMap((x, c) => known.filter(_.a == c).map(s => Set(x, s.b))).toSet
@@ -299,6 +309,36 @@ object Joined:
         s.when.nonEmpty && (!moves(s) || round(Set(s.a, s.b)) || apart(whole, s.a, s.b) || wholes(whole)(Set(s.a, s.b)) ||
           partly(whole)(s) || unlike(whole)(s.a, s.b))) ++
         sizes(whole) ++ known).distinct)
+
+  /** A ROW THAT GOES ON, "the first, the second and the nth", is of two just as well, and its nth is the third then. A
+   * book writes one law of a row of any length, and a question tells of two resistors */
+  private def rows(r: Rules): Rules =
+    val nth = "nth_"
+    def without(e: Expr, n: String): Expr = e match
+      case Expr.Add(a, b) if b.vars == Vector(n) => without(a, n)
+      case Expr.Add(a, b) if a.vars == Vector(n) => without(b, n)
+      case Expr.Add(a, b) => Expr.Add(without(a, n), without(b, n))
+      case _ => e
+    r.solvers.toVector.sortBy(_._1.toString).foldLeft(r) {
+      case (all, (k, Declared(Term.Struct(s, Vector(Term.Struct(_, places), _)), f: Formula, from, when))) =>
+        val names = f.places.map(_._1)
+        names.filter(n => n.startsWith(nth) && Vector("first_", "second_").forall(p =>
+          names.contains(p + n.stripPrefix(nth)))) match
+          case Vector(n) =>
+            val third = s"third_${n.stripPrefix(nth)}"
+            def made(name: String, ps: Vector[Term], left: Expr, right: Expr, calls: Map[String, String]) =
+              law(Term.Struct(s, Vector(Term.Struct(name, ps),
+                Term.Struct("formula", Vector(Term.Text(s"$left = $right"))))), name, calls, when, from).toOption
+            val (left, right) = (without(f.left, n), without(f.right, n))
+            val two = if (left.vars ++ right.vars).contains(n) then None else made(s"${k.name}_of_two",
+              places.filterNot { case Term.Struct(":", Vector(Term.Struct(`n`, _), _)) => true; case _ => false },
+              left, right, Map.empty)
+            val three = if names.contains(third) then None
+              else made(k.name, places, f.left, f.right, Map(n -> third))
+            two.fold(all)(more => all.copy(solvers = three.fold(all.solvers)(t =>
+              (all.solvers - k) ++ t.solvers) ++ more.solvers))
+          case _ => all
+      case (all, _) => all }
 
   /** THE LAWS OF A MOMENT HOLD AT THE BEGINNING TOO. Where a program has `velocity` and `initial_velocity`, what
    * depends on the velocity has its value at the beginning by the same law, and its change is the one less the

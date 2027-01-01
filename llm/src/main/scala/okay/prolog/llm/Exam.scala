@@ -96,8 +96,10 @@ object Exam:
     State.run[Told, Asking, Llm, Answers](told)(Solve.ask[Asking](rules, reading.goal)(Worlds.all[Asking](once)))
 
   /** a question read: what is asked and what is known, each a choice among the books' quantities; `unread`: values
-   * whose number or unit could not be read, which are not known then, and are said */
-  final case class Reading(target: String, known: Map[String, Quantity], unread: Vector[String] = Vector.empty):
+   * whose number or unit could not be read, which are not known then, and are said; `counts`: values told in the
+   * measure of another quantity, `3 half lives`: how many of which */
+  final case class Reading(target: String, known: Map[String, Quantity], unread: Vector[String] = Vector.empty,
+      counts: Map[String, (okay.calc.Rational, String)] = Map.empty):
     /** the reading as `read` is answered */
     def json: String = Json.obj("known" -> Json.Arr(known.toVector.sortBy(_._1).map((n, q) =>
       Json.obj("name" -> Json.Str(n), "value" -> Json.Str(Functions.shown(q))))), "target" -> Json.Str(target)).render
@@ -131,11 +133,53 @@ object Exam:
       val told = j("known").list.toVector.filter(k => !Set("none", target)(k("name").string))
         .map(k => k("name").string -> k("value").string)
       val (known, unread) = told.partitionMap((n, v) =>
-        value(v).flatMap(fits(n, _)).map(n -> _).toLeft(s"$n is '$v'"))
-      (Reading(target, known.toMap, unread), told.toMap) }.flatMap { (r, told) =>
+        value(v).flatMap(fits(n, _)).map(n -> _).toLeft(n -> v))
+      val (counts, lost) = unread.partitionMap((n, v) =>
+        counted(v, names.filterNot(_ == n)).map(n -> _).toLeft(s"$n is '$v'"))
+      (Reading(target, known.toMap, lost, counts.toMap), told.toMap) }.flatMap { (r, told) =>
+        // a zero that no number of the question is has to be in its words, unless it was another before or after:
+        // what is thrown up at 7 m/s does stop
+        def moves(x: String) = r.known.get(if x.startsWith(initial) then x.stripPrefix(initial) else s"$initial$x")
+          .exists(!_.value.isZero)
+        val zeros = if number.findAllIn(question).exists(n => BigDecimal(n.replace(',', '.')) == 0) then Vector.empty
+          else r.known.filter(_._2.value.isZero).keys.toVector.sorted.filterNot(moves)
+        zeros.foldLeft(pure[Reading, R](r))((acc, x) => acc.flatMap(r => nothing(x, question).map(yes =>
+          if yes then r else r.copy(known = r.known - x)))).map(_ -> told) }.flatMap { (r, told) =>
         // one number of the question is not both the first and the last value, unless it does not change
         twice(r.known, told, question).foldLeft(pure[Reading, R](r))((acc, x) =>
           acc.flatMap(r => moment(r, x, question))) }.map(alone(_, names.toSet))
+  /** whether the question tells in words that it is 0: "at rest", "stops". What those words say is a choice, and they
+   * are to be the question's: "at a steady speed" was read as a speed of 0 */
+  private def nothing[R[_]](x: String, question: String)(using In[Llm, R]): Boolean ! R =
+    def plain(s: String) = s.toLowerCase.split("[^\\p{L}\\p{N}]+").filter(_.nonEmpty).mkString(" ", " ", " ")
+    val name = x.replace('_', ' ')
+    val none = s"there is no $name: something is at rest, begins from rest, stops, or gets none"
+    val choices = Vector(none, s"the $name stays the same, and how great it is is not told",
+      s"nothing is said of the $name")
+    val schema = "{\"type\":\"object\",\"properties\":{\"words\":{\"type\":\"string\"},\"which\":{\"enum\":[" +
+      choices.map(Json.Str(_).render).mkString(",") +
+      "]}},\"required\":[\"words\",\"which\"],\"additionalProperties\":false}"
+    val text = s"A question: $question\n\nWhat do its words tell of the $name?\n" +
+      s"${choices.map("- " + _).mkString("\n")}\nDo not solve the question. Reply as " +
+      "{\"words\":\"…\",\"which\":\"…\"}: the words of the question that tell it, copied, and the words of one line."
+    Llm.complete[R](Reader.held(Reader.say(text, 200), "nothing", schema)).map(f => scala.util.Try {
+      val j = Json.fromText(f.reply.content)
+      val words = plain(j("words").string)
+      j("which").string == none && !words.isBlank && plain(question).contains(words) }.getOrElse(false))
+  /** `3 half lives`: a number of another quantity, by its name */
+  def counted(told: String, names: Vector[String]): Option[(okay.calc.Rational, String)] =
+    def plain(s: String) = s.toLowerCase.split("[^a-z]+").toVector.filter(_.nonEmpty).map(w =>
+      if w == "lives" then "life" else if w.length > 3 && !w.endsWith("ss") then w.stripSuffix("s") else w)
+    val number = "\\s*([0-9]+(?:[.,][0-9]+)?|[a-z]+)[\\s*]+([^0-9]+)".r
+    told.toLowerCase match
+      case number(k, of) =>
+        for
+          n <- okay.calc.Rational.parse(k.replace(',', '.'))
+            .orElse(Some(spoken.indexOf(k)).filter(_ > 0).map(i => okay.calc.Rational(BigInt(i))))
+          name <- names.find(plain(_) == plain(of))
+        yield n -> name
+      case _ => None
+  private val spoken = "zero one two three four five six seven eight nine ten".split(' ').toVector
   /** THE FIRST OF ONE IS IT: a book tells `first_pressure` from `second_pressure`, and a question of a gas in one state
    * is read by those names too. Where nothing second is spoken of, nor the same quantity twice, `first_pressure` is
    * the pressure. What is `initial_` is not so: it is the beginning of something that changes */
@@ -232,6 +276,7 @@ object Exam:
       |Pa pascal pascals паскаль паскаля паскалей паскалі паскалів
       |K kelvin kelvins кельвин кельвина кельвинов кельвін кельвіна кельвінів
       |mol mole moles моль моля молей молі молів
+      |1 count counts decay decays nucleus nuclei
       |Hz hertz герц герца""".stripMargin.linesIterator.map(_.split(" ")).flatMap(ws => ws.tail.map(_ -> ws.head)).toMap
 
   /** how a question is given to be read */

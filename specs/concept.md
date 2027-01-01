@@ -533,3 +533,16 @@ told, the first is the answer and the value of the other is said aside; what is 
 
 The four sets of the shelf with this rule, once: 21 of 24, 26 of 26, 16 of 17, 16 of 17, nothing wrong (before it: 21,
 25, 16, 16). So it takes no right answer away there; one more right is within what one run differs from another.
+
+WHAT A QUESTION SAYS AND A BOOK DOES NOT, four small rules of the language (2027-01-01):
+
+- **A row that goes on.** `1 / r = 1 / r_1 + 1 / r_2 + 1 / r_n` is the law of two as well, and the nth is the third.
+- **The measure of another quantity.** "After 3 half lives" is three of it. If it is not told, two values are put for
+  it: what comes out the same of both does not depend on it and is the answer; what does not is not known.
+- **A zero wants words.** "At a steady speed" was read as a speed of 0, and the power was 0 W. A zero with no number in
+  the question is asked about, unless the quantity had another value before or after.
+- **A book's own condition** of two names being one quantity stands instead of the ones the language makes.
+
+`examples/books/more` holds what a book's text says and its reading left out, by hand, with the book's words. A fresh
+set of 15 (`questions-5.tsv`) before the last two rules: 13 right, 1 wrong (the 0 W), 1 unanswered. The 250 questions
+of physics: none wrong in substance, 3 with a second value, 2 unanswered; the last two rules are made by these.
