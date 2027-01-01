@@ -530,3 +530,6 @@ the books make the work shorter, and not more often right as far as ten tasks ca
 The light of the finite well was mended after this run and is not counted as right above. The mend is a rule of the
 language: A QUESTION TELLS WHAT MATTERS. Of two ways, one of which uses all that the other uses and more of what is
 told, the first is the answer and the value of the other is said aside; what is told and no way used is said too.
+
+The four sets of the shelf with this rule, once: 21 of 24, 26 of 26, 16 of 17, 16 of 17, nothing wrong (before it: 21,
+25, 16, 16). So it takes no right answer away there; one more right is within what one run differs from another.

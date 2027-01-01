@@ -40,7 +40,7 @@
       warms, taken for the change of internal energy; `3 half lives`; resistors in parallel; "h/λ = mc" said yes to
       of an electron (said aside now where a fuller way is found); tasks on which the orchestrator is right only with
       a book (ten harder ones: 8 and 8 right, half the tokens with the books).
-- [ ] P9e The rule "the way that uses more of what is told is the answer": the four question sets of the shelf again,
+- [x] P9e The rule "the way that uses more of what is told is the answer": the four question sets of the shelf again,
       then release 0.1.0 anew and put the new physics on the gateway.
 - [x] P8e Several values: a way whose condition fails in truth is still said yes to ("conservative" of a motor).
 - [ ] P8a What the exams showed: a law's quote must name its values; verdicts by several
