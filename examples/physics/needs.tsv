@@ -1,0 +1,27 @@
+# asked | told, told ...: the quantities a question needs, put by hand before any program saw it; a/b: either will do. TAB, the question
+displacement | initial_velocity, acceleration, time	A skier going at 4 m/s picks up speed at 1.2 m/s^2 for 6 s. What distance does she cover meanwhile?
+initial_velocity | velocity, acceleration, time	After speeding up at 2 m/s^2 for 5 s a bus does 18 m/s. How quickly was it going before?
+time | initial_velocity, velocity, acceleration	How many seconds does a scooter need to get from 3 m/s to 11 m/s if it gains 1.6 m/s every second, that is 1.6 m/s^2?
+acceleration | force, mass	A trolley of 15 kg is pushed with 45 N. At what rate does it pick up speed?
+mass | force, acceleration	Pushed with 360 N, a boat speeds up at 0.9 m/s^2. How many kilograms is it?
+force | mass, acceleration	What push makes a 70 kg wardrobe speed up at 0.5 m/s^2?
+momentum | mass, velocity	A bowling ball of 6 kg rolls at 7 m/s. What momentum has it got?
+velocity | momentum, mass	A puck of 0.16 kg has a momentum of 4.8 kg*m/s. How fast is it sliding?
+kinetic_energy | mass, velocity	How much energy of motion is there in a 0.145 kg ball flying at 40 m/s?
+velocity | kinetic_energy, mass	A runner of 62 kg has 1240 J of kinetic energy. What is the runner's speed?
+change_in_kinetic_energy | mass, initial_velocity, velocity	A van of 1800 kg slows from 20 m/s to 10 m/s. By how much does its energy of motion change?
+potential_energy_gravity | mass, height, acceleration_due_to_gravity	A flowerpot of 2 kg stands on a sill 9 m up, and g is 9.8 m/s^2. What potential energy has it?
+height | potential_energy_gravity, mass, acceleration_due_to_gravity	With g = 9.8 m/s^2, how far up must 5 kg be carried to gain 980 J?
+potential_energy_spring | spring_constant, change_in_length	A spring of 400 N/m is squeezed by 5 cm. How much energy is stored in it?
+spring_constant | potential_energy_spring, change_in_length	Stretched by 0.1 m, a spring stores 3 J. How stiff is it?
+work | force, displacement	A horse drags a log 25 m with a pull of 300 N along the way. What work is done?
+power | work, time	A pump does 54000 J of work in 90 s. How powerful is it?
+time | power, work	How long will a 750 W engine take over 45000 J of work?
+pressure | force, area	A heel of 0.0001 m^2 presses on the floor with 500 N. What pressure is that?
+energy_of_photon | wavelength	What energy does one photon of green light, 530 nm, carry?
+wavelength | energy_of_photon	One photon carries 5*10^-19 J. How long is the wave of this light?
+maximum_kinetic_energy | energy_of_photon, work_function	Light with photons of 7*10^-19 J strikes a metal whose work function is 4*10^-19 J. With how much energy, at the most, do electrons leave it?
+wavelength | mass, velocity	What is the wavelength that belongs to a particle of 1.67*10^-27 kg flying at 2000 m/s?
+energy_of_level | width_of_well, level_number	An electron is shut in a box 0.5 nm wide with endlessly high walls. What energy has it on the second level?
+probability_of_passing | kinetic_energy, height_of_barrier, width_of_barrier	An electron with 2 eV of kinetic energy runs into a wall 3 eV high and 0.3 nm thick. What are its chances of getting to the other side?
+kinetic_energy_rotational | moment_of_inertia, angular_velocity	A flywheel with a moment of inertia of 3 kg*m^2 turns at 20 rad/s. What energy is in its turning?

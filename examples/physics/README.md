@@ -22,3 +22,6 @@ A question marked `-` in the older sets may have an answer since the newer chapt
 `questions-8.tsv` to `questions-11.tsv` were each written likewise, after the mends the set before had led to. The
 answer to "how much energy does it lose" is written as the change, with its minus, from questions-9 on: that is what
 the program gives, saying the loss beside it. In questions-8 it was written without, and is counted as wrong there.
+
+`needs.tsv` is of another kind: which quantities a question needs, put by hand before any program saw it, for judging how
+a list of names is chosen without a model (SPRINT P9h). It was written on 2027-01-01, after book-matrix 04900ab.
