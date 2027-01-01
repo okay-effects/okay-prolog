@@ -255,7 +255,9 @@ class FunctionsSuite extends munit.FunSuite:
         "3*10^8 m/s" -> "300000000 m/s", "2.5·10⁻³ kg" -> "0.0025 kg", "1.5e3 J" -> "1500 J",
         "0.5c" -> "149896229 m/s", "5 C" -> "5 C",
         "12 секунд" -> "12 s", "5 joules" -> "5 J", "20 с⁻¹" -> "20 s^-1", "12 Гц" -> "12 Hz",
-        "0.001 per second" -> "0.001 s^-1", "5 metres per second" -> "5 m/s", "20 J per kg" -> "20 J/kg") do
+        "0.001 per second" -> "0.001 s^-1", "5 metres per second" -> "5 m/s", "20 J per kg" -> "20 J/kg",
+        "20 ohms" -> "20 ohm", "12 volts" -> "12 V", "3 amperes" -> "3 A", "50 kelvin" -> "50 K", "2 moles" -> "2 mol",
+        "5 вольт" -> "5 V", "10 ом" -> "10 ohm", "300 кельвинов" -> "300 K") do
       assertEquals(Exam.value(a), okay.calc.Quantity.parse(b), a)
     val reading = "{\"known\":[{\"name\":\"mass\",\"value\":\"5 пудов\"},{\"name\":\"way\",\"value\":\"4 м\"}]," +
       "\"target\":\"work\"}"

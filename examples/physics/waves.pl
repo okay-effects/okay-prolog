@@ -39,17 +39,27 @@ photon_between_levels(M, L, Up, Low, E) :- Up > Low, level_in_box(M, L, Up, A), 
     E is A - B
   @ said("the photon carries the difference of the two levels", "waves").
 
-:- same(energy, energy_of_particle) when holds("the energy told is that with which a particle comes to a barrier").
-% before the barrier, where nothing holds it, all its energy is that of motion
-:- same(kinetic_energy, energy_of_particle)
-  when holds("the kinetic energy told is that with which a particle comes to a barrier").
+% before the barrier, where nothing holds it, all its energy is that of motion. Not said by `same`: the energy of a
+% particle may be its total one too, which has the rest energy in it, and a link of that to a part is struck out
+:- solver(tunnelling_by_motion(mass:"kg", kinetic_energy:"J", height_of_barrier:"J", width_of_barrier:"m",
+    probability_of_passing:"1"), facts([mass, kinetic_energy, height_of_barrier, width_of_barrier]))
+  when holds("a particle with this kinetic energy comes to a barrier as high at one end as at the other"),
+    kinetic_energy < 1/100 * mass * speed_of_light^2.
+tunnelling_by_motion(M, E, V, L, P) :- tunnelling(M, E, V, L, P)
+  @ said("the wave goes through the barrier, and what passes is the probability", "waves").
+:- solver(tunnelling_by_energy(mass:"kg", energy:"J", height_of_barrier:"J", width_of_barrier:"m",
+    probability_of_passing:"1"), facts([mass, energy, height_of_barrier, width_of_barrier]))
+  when holds("a particle with this energy comes to a barrier as high at one end as at the other"),
+    energy < 1/100 * mass * speed_of_light^2.
+tunnelling_by_energy(M, E, V, L, P) :- tunnelling(M, E, V, L, P)
+  @ said("the wave goes through the barrier, and what passes is the probability", "waves").
 :- solver(thrown_back(probability_of_being_thrown_back:"1", probability_of_passing:"1"),
     formula("probability_of_being_thrown_back = 1 - probability_of_passing"))
   when holds("a particle that comes to a barrier either passes or is thrown back")
   @ proved("what does not pass is thrown back", "waves").
 :- solver(tunnelling(mass:"kg", energy_of_particle:"J", height_of_barrier:"J", width_of_barrier:"m",
     probability_of_passing:"1"), facts([mass, energy_of_particle, height_of_barrier, width_of_barrier]))
-  when holds("a particle comes to a barrier of even height"),
+  when holds("a particle comes to a barrier as high at one end as at the other"),
     energy_of_particle < 1/100 * mass * speed_of_light^2.
 tunnelling(M, E, V, L, P) :- wave_through(well([piece(0[m], L, V)], 0[J], 0[J]), M, E, P)
   @ said("the wave goes through the barrier, and what passes is the probability", "waves").

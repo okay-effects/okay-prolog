@@ -14,7 +14,7 @@ class WavesProgramSuite extends munit.FunSuite:
       formula("energy_of_photon = planck_constant * speed_of_light / wavelength"))
       @ proved("E = h c / l").""").fold(w => fail(w), identity)
   /** the values found; `no`: a condition with this in it is denied, all others are granted */
-  private def find(what: String, known: String, no: String = "nothing"): Vector[Double] =
+  private def find(what: String, known: String, no: String = "nothing", program: Rules = program): Vector[Double] =
     val goal = Parse.term(s"find($what, [$known], V)").fold(w => fail(w), identity)
     run(Solve.ask[Pure](program, goal)((g, _) => pure(
       if g.toString.contains(no) then World.Reply(Vector.empty) else World.Reply.of(g)))).ways.map(_.values("V"))
@@ -37,6 +37,11 @@ class WavesProgramSuite extends munit.FunSuite:
     val met = "kinetic_energy = 3[eV], height_of_barrier = 5[eV], width_of_barrier = 0.2[nm]"
     one(find("probability_of_passing", met), 0.1917)
     one(find("probability_of_being_thrown_back", met), 0.8083)
+    // beside the laws of the rest energy, made ready as a gateway does it
+    val whole = Joined.ready(program ++ Rules.parse(""":- solver(total(total_energy:"J", mass:"kg", speed_of_light:"m/s",
+      kinetic_energy:"J"), formula("total_energy = mass * speed_of_light^2 + kinetic_energy"))
+      @ proved("E = m c^2 + K").""").fold(w => fail(w), identity))
+    one(find("probability_of_passing", met, program = whole), 0.1917)
   }
 
   test("the level at the beginning is the level, where the particle stays in it") {

@@ -225,6 +225,13 @@ object Exam:
       |N newton newtons ньютон ньютона ньютонов ньютони ньютонів
       |J joule joules джоуль джоуля джоулей джоулі джоулів
       |W watt watts ватт ватта ват вата ватів
+      |V volt volts вольт вольта вольти вольтів
+      |A amp amps ampere amperes ампер ампера ампери амперів
+      |ohm ohms Ohm Ohms ом ома омов оми омів
+      |C coulomb coulombs кулон кулона кулонов кулони кулонів
+      |Pa pascal pascals паскаль паскаля паскалей паскалі паскалів
+      |K kelvin kelvins кельвин кельвина кельвинов кельвін кельвіна кельвінів
+      |mol mole moles моль моля молей молі молів
       |Hz hertz герц герца""".stripMargin.linesIterator.map(_.split(" ")).flatMap(ws => ws.tail.map(_ -> ws.head)).toMap
 
   /** how a question is given to be read */
