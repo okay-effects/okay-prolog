@@ -34,6 +34,9 @@ class WavesProgramSuite extends munit.FunSuite:
       "width_of_barrier = 0.2[nm]"), 0.1917)
     one(find("probability_of_passing", "energy = 3[eV], height_of_barrier = 5[eV], width_of_barrier = 0.2[nm]"),
       0.1917)
+    val met = "kinetic_energy = 3[eV], height_of_barrier = 5[eV], width_of_barrier = 0.2[nm]"
+    one(find("probability_of_passing", met), 0.1917)
+    one(find("probability_of_being_thrown_back", met), 0.8083)
   }
 
   test("the level at the beginning is the level, where the particle stays in it") {

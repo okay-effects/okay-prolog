@@ -1,0 +1,10 @@
+{"id":"well-3","prompt":"An electron is held in a well 1.5 nm wide and 3 eV deep. How high above the bottom of the well does its third level lie, in electronvolts?","want":1.1147577562269473}
+{"id":"well-light","prompt":"An electron in a well 1 nm wide and 5 eV deep falls from its third level to its first and sends out one photon. Find the photon's wavelength in nanometres.","want":588.3272900277682}
+{"id":"thrown","prompt":"100000 electrons, each with a kinetic energy of 1.5 eV, come one by one to a barrier 2 eV high and 0.8 nm wide. How many of them are thrown back on average?","want":99091.04823567961}
+{"id":"slow","prompt":"What is the probability that an electron with an energy of 0.5 eV gets through a barrier 1.5 eV high and 0.25 nm wide?","want":0.24371387430319347}
+{"id":"middle","prompt":"A particle is on the third level of a box 2 nm wide whose walls it cannot pass. How probable is it, in percent, to find it between 0.9 nm and 1.1 nm from a wall?","want":18.583936913341404}
+{"id":"brakes","prompt":"A car of 1200 kg goes at 25 m/s on a level road and brakes with a constant force of 6000 N. How far does it go until it stops, in metres?","want":62.5}
+{"id":"ice","prompt":"An electric heater takes 2 A from 230 V and all its energy melts ice, the specific latent heat of which is 334000 J/kg. How many grams of ice melt in 5 minutes?","want":413.1736526946108}
+{"id":"bottle","prompt":"0.5 mol of an ideal gas is shut in a bottle of 0.01 m^3 at 300 K and is then warmed to 450 K. What is its pressure then, in kPa?","want":187.07540890844788}
+{"id":"matter","prompt":"An electron at rest gets a kinetic energy of 150 eV. What is its de Broglie wavelength, in nanometres?","want":0.10013726082115577}
+{"id":"half","prompt":"The activity of a sample is 9600 Bq, its half life is 6 hours. What was its activity 18 hours earlier, in Bq?","want":76800.0}

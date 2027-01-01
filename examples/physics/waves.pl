@@ -40,6 +40,13 @@ photon_between_levels(M, L, Up, Low, E) :- Up > Low, level_in_box(M, L, Up, A), 
   @ said("the photon carries the difference of the two levels", "waves").
 
 :- same(energy, energy_of_particle) when holds("the energy told is that with which a particle comes to a barrier").
+% before the barrier, where nothing holds it, all its energy is that of motion
+:- same(kinetic_energy, energy_of_particle)
+  when holds("the kinetic energy told is that with which a particle comes to a barrier").
+:- solver(thrown_back(probability_of_being_thrown_back:"1", probability_of_passing:"1"),
+    formula("probability_of_being_thrown_back = 1 - probability_of_passing"))
+  when holds("a particle that comes to a barrier either passes or is thrown back")
+  @ proved("what does not pass is thrown back", "waves").
 :- solver(tunnelling(mass:"kg", energy_of_particle:"J", height_of_barrier:"J", width_of_barrier:"m",
     probability_of_passing:"1"), facts([mass, energy_of_particle, height_of_barrier, width_of_barrier]))
   when holds("a particle comes to a barrier of even height"),
