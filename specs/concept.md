@@ -518,3 +518,15 @@ says no because water widens: 22 of 25 cases with it and 22 without, so the old 
 THE ORCHESTRATOR with the shelf and without it, five tasks, once each: 5 of 5 right both ways, 21.8 and 11.9 thousand
 tokens. It turned to the books once, was given two values and went on by itself. So the shelf did no harm to the answers
 there, and no good has been shown yet: these tasks the model does alone.
+
+Ten harder tasks of the same physics (`examples/orchestrator/tasks-2.jsonl`), made before the run, once each way, the
+answers counted apart from the book: 8 of 10 right with the shelf and 8 of 10 without, 64 and 121 thousand tokens. So
+the books make the work shorter, and not more often right as far as ten tasks can show.
+
+- With the shelf, wrong: the light of a finite well (the book gave the photon of a box without end and a second value)
+  and "all but how many are thrown back" (wrong without the shelf too: the number thrown back was answered).
+- Without it, wrong: the third level of a finite well (2.86 eV for 1.11 eV), and the same "all but how many".
+
+The light of the finite well was mended after this run and is not counted as right above. The mend is a rule of the
+language: A QUESTION TELLS WHAT MATTERS. Of two ways, one of which uses all that the other uses and more of what is
+told, the first is the answer and the value of the other is said aside; what is told and no way used is said too.
