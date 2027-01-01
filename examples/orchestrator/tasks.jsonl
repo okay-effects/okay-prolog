@@ -1,0 +1,12 @@
+{"id":"well","prompt":"An electron sits in a well 0.8 nm wide and 4*10^-19 J deep. What is the energy of its second level, counted from the bottom of the well, in electronvolts?","want":1.2991978169980156}
+{"id":"well-photon","prompt":"An electron in a well 1.2 nm wide and 2 eV deep falls from the second level to the first and gives out one photon. What is the wavelength of the photon, in nanometres?","want":2470.8168552230095}
+{"id":"barrier","prompt":"A million electrons, each with an energy of 2 eV, come to a barrier 3 eV high and 0.5 nm wide. How many of them pass through it on average?","want":20985.679081249196}
+{"id":"barrier-twice","prompt":"Electrons of 1 eV meet a barrier 4 eV high. How many times less probable is it that an electron passes if the barrier is 0.6 nm wide instead of 0.3 nm?","want":204.2390284759174}
+{"id":"barrier-over","prompt":"An electron of 7 eV flies at a barrier 5 eV high and 0.4 nm wide. What is the probability, in percent, that it is thrown back?","want":2.5292654948261606}
+{"id":"place","prompt":"A particle is on the second level of a box 1.5 nm wide with impenetrable walls. In 5000 such boxes, in how many on average is it found between 0.2 nm and 0.5 nm from the left wall?","want":1740.2882487910738}
+{"id":"spring","prompt":"An electron is held by a force like that of a spring with a spring constant of 50 N/m and goes from its third level to its first, giving out one photon. What is the photon's wavelength, in nanometres?","want":127.12473810696294}
+{"id":"heater","prompt":"A heater with a resistance of 20 ohm is joined to 230 V and warms 2 kg of water by 50 K, nothing is lost; the specific heat capacity of water is 4200 J/(kg*K). Electricity costs 0.25 euro per kWh. What does it cost, in cents?","want":2.9166666666666665}
+{"id":"decay","prompt":"A sample has 6*10^10 undecayed nuclei, and their half life is 8 days. What is its activity after 24 days, in becquerels?","want":7521.128261284129}
+{"id":"fast","prompt":"An electron at rest is given a kinetic energy of 3.2*10^-14 J. What part of the speed of light is its speed then?","want":0.6950303559975265}
+{"id":"siren","prompt":"An ambulance with a siren of 700 Hz drives at 30 m/s past a person who stands still; the speed of sound is 340 m/s. By how many hertz does the pitch heard fall when it has passed?","want":124.49869224062775}
+{"id":"metal","prompt":"Light of 200 nm falls on a metal with a work function of 4.3 eV. What is the greatest speed of the electrons set free, in km/s?","want":817.3577448611723}
