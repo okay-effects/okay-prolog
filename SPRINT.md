@@ -40,8 +40,12 @@
       warms, taken for the change of internal energy; `3 half lives`; resistors in parallel; "h/λ = mc" said yes to
       of an electron (said aside now where a fuller way is found); tasks on which the orchestrator is right only with
       a book (ten harder ones: 8 and 8 right, half the tokens with the books).
-- [ ] P9f Release 0.1.0 anew and install, with `examples/books/more` put to the books (electricity, physics). Before it
-      the 250 questions of physics and the sets of the shelf once more: what was mended after them is not in them.
+- [x] P9f Release 0.1.0 anew (2027-01-02, d6be060, with okay-prolog-code), after all questions once more: physics 240 of
+      250 (238 before), the 7 that differ from the sheet are right physics; the shelf's eight sets 118 of 125, no wrong one.
+      Found by it: two masses of one question were read into one, the last; neither is taken for it now (`several`).
+- [ ] P9f2 Install: the gateway's next build with this version, and the two books with `examples/books/more`
+      (electricity, physics; ready in `runs/shelf/ready`), copied before it is promoted.
+- [ ] P9i Read unsteadily: a gas that gets no heat (its zero is not confirmed), `half_life` is "5 half lives".
 - [ ] P9g Left: a thing thrown up has a velocity of 0 where it is highest, and the reading leaves it out (no answer);
       a lift's power with both signs; conditions granted in one run and not in another.
 - [ ] P9h The book chosen without a model, by the terms of its index and the units of the question (book-matrix): the
