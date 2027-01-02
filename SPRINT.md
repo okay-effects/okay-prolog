@@ -55,7 +55,7 @@
       run and not in another (a horn's 443 Hz, heat of 21000 J; light over 3000 km, 0.01 s or not told, as the
       model grants or refuses that it "falls freely").
 - [ ] P9o A book asked alone of what is not in it: `+physics` of a gas that gets no heat and does 60 J of work takes
-      its internal energy for `change_in_total_energy` and said once 60 J (truth: -60 J), five times of six it rightly
+      its internal energy for `change_in_total_energy` and said 60 J once of three times (truth: -60 J), else it rightly
       told nothing. With `+books` the book of heat is chosen and all is right.
 - [x] P9n The energy of a level (an electron in a box, one held as by a spring): the number was told as an orbit's
       (2027-01-02). If nothing is found, a told quantity too is chosen again among those near it. The whole set: physics
