@@ -53,6 +53,19 @@ class SolveSuite extends munit.FunSuite:
     assertEquals(ask(r, "(loop -> true ; true)").verdict, Verdict.Unknown)
   }
 
+  test("a list of all is proved only when everything was looked at") {
+    val r = rules("p(a). p(X) :- asked(X). q(a). :- effect(asked/1, exact).")
+    assertEquals(ask(r, "findall(X, q(X), L)").verdict, Verdict.Proved)
+    val a = ask(r, "findall(X, p(X), L)")
+    assertEquals((a.verdict, values(a, "L")), (Verdict.Assuming, Vector("[a]")))
+    assertEquals(a.ways.flatMap(_.because.map(_.kind)), Vector("whole"))
+    assert(a.ways.head.because.head.what.contains("nobody was there to answer asked"), a)
+    // what rests on it is no proof either, and its failing is no No
+    assertEquals(ask(r, "sure(findall(X, p(X), L))").verdict, Verdict.Unknown)
+    assertEquals(ask(r, "not findall(X, p(X), [a])").verdict, Verdict.Unknown)
+    assertEquals(ask(r, "findall(X, p(X), [])").verdict, Verdict.Unknown)
+  }
+
   private val drive = ":- solver(speed(v:\"m/s\", way:\"m\", time:\"s\"), formula(\"v = way / time\")).\n"
   test("a solver answers whichever value is left, with units") {
     val r = rules(drive)

@@ -5,7 +5,8 @@ import okay.scala3.*
 import okay.scala3.std.{Choose, State}
 
 /** WHAT AN ANSWER RESTS ON besides what is proved: a nearness of meaning (`near`), a model's word (`said`), a book's
- * statement no example of it proves (`stated`), a number rounded, or any kind a program declares */
+ * statement no example of it proves (`stated`), a list of all that may not be all (`whole`), a number rounded,
+ * or any kind a program declares */
 final case class Assumption(kind: String, what: String):
   override def toString: String = s"$kind: $what"
 
@@ -191,9 +192,18 @@ object Solve:
             case (Some(_), _) => settled(before).flatMap(_ => none)
             case (None, true) => none
             case (None, false) => solve(rest, way) })
-        case Term.Struct("findall", Vector(t, g, l)) => inside(also(g), way).flatMap((ws, _) =>
-          on(unify(l, Term.list(ws.map(w => fill(t, w.values))), ws.foldLeft(way)((acc, w) =>
-            acc.assuming(w.because).copy(quotes = (acc.quotes ++ w.quotes).distinct)), None), rest))
+        // all there is only if everything was looked at; else that the list is whole is taken on trust
+        case Term.Struct("findall", Vector(t, g, l)) =>
+          for
+            before <- seen
+            all <- inside(also(g), way)
+            after <- seen
+            (ws, left) = all
+            whole = Option.when(left)(Assumption("whole", s"all of ${fill(g, way.values)} is found, though: " +
+              after.open.drop(before.open.size).distinct.mkString("; "))).toVector
+            w <- on(unify(l, Term.list(ws.map(w => fill(t, w.values))), ws.foldLeft(way.assuming(whole))((acc, w) =>
+              acc.assuming(w.because).copy(quotes = (acc.quotes ++ w.quotes).distinct)), None), rest)
+          yield w
         case Term.Struct("with", Vector(Term.Struct(h, Vector()), g)) =>
           if rules.handlers.contains(h) then solve(Goal(g, h :: goal.within, goal.bits) :: rest, way)
           else open(s"there is no handler $h")

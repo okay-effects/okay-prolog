@@ -86,13 +86,15 @@ carries its **assumptions**, and there are four verdicts.
 | verdict | when |
 |---|---|
 | `Proved` | a way that assumes nothing |
-| `Assuming` | ways, each with what it takes on trust: `said` by a model, `near` in meaning, `stated` by the book and by no example, `rounded` |
+| `Assuming` | ways, each with what it takes on trust: `said` by a model, `near` in meaning, `stated` by the book and by no example, `rounded`, a list of all taken to be `whole` |
 | `No` | everything was looked at, and nothing found |
 | `Unknown` | nothing found, and something was not looked at: nobody answered, a value was missing, the steps ran out |
 
 - A handler cannot launder a guess: the engine adds the assumption by the effect's *declaration*, and memory gives a
   fact back with what it rested on when it was remembered.
 - `not G` succeeds only if `G` is a `No`. If `G` holds by an assumption or was left open, `not G` is unknown.
+- `findall(X, G, L)` is proved only if all of `G` was looked at. Else `L` is what was found, and that it is `whole` is an
+  assumption that names what was not looked at.
 - "Proved" is **relative to the book**: the book's rule came out by the book's example. A book may be wrong.
 
 ## 4. The bits of meaning (*built*: the bits and the tree; *planned*: real vectors)
