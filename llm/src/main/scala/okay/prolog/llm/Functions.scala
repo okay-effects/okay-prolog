@@ -263,7 +263,33 @@ object Functions:
     if !joins(program.rules) then pure(None)
     else Exam.read[R](names, question, Exam.fitting(program.rules.joined.quantities)).flatMap(r =>
       if r.target == "none" then pure(None)
-      else found[R](program, question, r).map(Some(_)))
+      else found[R](program, question, r).flatMap(t => if t.values.nonEmpty then pure(Some(t)) else
+        near[R](program.rules, question, r).flatMap {
+          case None => pure(Some(t))
+          case Some(x) => found[R](program, question, r.copy(target = x, known = r.known - x)).map(u =>
+            Some(if u.values.isEmpty then t else u)) }))
+
+  /** THE ASKED ONE TAKEN FOR ONE NEAR IT, `probability_of_finding` for `probability_of_passing`: if nothing is found,
+   * it is chosen again among those of one head and one measure, each told with what it is found from */
+  private def near[R[_]](rules: Rules, question: String, r: Exam.Reading)(using In[Llm, R]): Option[String] ! R =
+    val dims = rules.joined.quantities.toMap
+    def head(n: String) = Option(n.indexOf("_of_")).filter(_ > 0).map(n.take)
+    val some = Exam.names(rules).filter(n => head(n).nonEmpty && head(n) == head(r.target) &&
+      dims.get(n) == dims.get(r.target))
+    if some.size < 2 then pure(None) else
+      def said(n: String) = n.replace('_', ' ')
+      def by(n: String) = rules.solvers.toVector.sortBy(_._1.toString).map(_._2.solver.places.map(_._1))
+        .filter(_.contains(n)).map(_.filter(_ != n).map(said).mkString(", ")).distinct.take(3)
+      val none = "none of them"
+      val schema = "{\"type\":\"object\",\"properties\":{\"which\":{\"enum\":[" +
+        (some.map(said) :+ none).map(Json.Str(_).render).mkString(",") +
+        "]}},\"required\":[\"which\"],\"additionalProperties\":false}"
+      val text = s"A question: $question\n\nWhich of these does it ask for?\n" + some.map(n =>
+          s"- ${said(n)}${if by(n).isEmpty then "" else by(n).mkString(" (it goes with: ", "; or ", ")")}").mkString("\n") +
+        s"\n- $none\nDo not solve the question. Reply as {\"which\":\"…\"}, the name alone."
+      Llm.complete[R](Reader.held(Reader.say(text, 100), "near", schema)).map(f =>
+        scala.util.Try(Json.fromText(f.reply.content)("which").string).toOption
+          .flatMap(w => some.find(said(_) == w)).filter(_ != r.target))
 
   /** WHAT IS TOLD IN THE MEASURE OF ANOTHER QUANTITY, "after 3 half lives", is that many of it. If the other is not
    * told, two different values are put for it: what comes out the same of both does not depend on it, and is the

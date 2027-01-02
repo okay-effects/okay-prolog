@@ -318,6 +318,27 @@ class FunctionsSuite extends munit.FunSuite:
     assert(!asked(Set.empty).contains("is 0"))
   }
 
+  test("nothing found: the asked one is chosen again among those near it, and only then") {
+    val r = Joined.ready(Rules.parse(""":- solver(a(energy_of_wave:"J", force:"N", way:"m"),
+      formula("energy_of_wave = force * way")) @ proved("A").
+      :- solver(b(energy_of_body:"J", mass:"kg", speed:"m/s"), formula("energy_of_body = 1/2 * mass * speed^2"))
+      @ proved("B").""").fold(w => fail(w), identity))
+    def told(target: String, which: String) =
+      var asked = Vector.empty[String]
+      val t = run(Llm.fake[Llm, Pure, Option[Told]] { q =>
+        asked :+= q
+        if q.startsWith("Read the question") then "{\"known\":[{\"name\":\"mass\",\"value\":\"2 kg\"}," +
+          s"{\"name\":\"speed\",\"value\":\"3 m/s\"}],\"target\":\"$target\"}"
+        else if q.contains("Which of these") then s"{\"which\":\"$which\"}"
+        else "{\"why\":\"\",\"answer\":\"yes\"}" }(Functions.byLaws[Llm](Program(r), "2 kg, 3 m/s: what energy?"))).get
+      (t.values, asked.find(_.contains("Which of these")))
+    val (right, text) = told("energy_of_wave", "energy of body")
+    assertEquals(right, Vector("9 J"))
+    assert(text.get.contains("- energy of body (it goes with: mass, speed)"), text.get)
+    assertEquals(told("energy_of_wave", "none of them")._1, Vector.empty[String])
+    assertEquals(told("energy_of_body", "energy of wave"), (Vector("9 J"), None))
+  }
+
   test("a change with a minus is said as the loss it is") {
     def told(name: String, v: String) = Told(Exam.Reading(name, Map.empty), Answers(Vector(Answer(
       Map("Value" -> Parse.term(v).fold(w => fail(w), identity)), Vector.empty, Vector.empty)), Vector.empty))
