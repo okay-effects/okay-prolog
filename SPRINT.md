@@ -52,7 +52,10 @@
       (velocity 0 there), and where two names may be one a zero is told to be a number as any other. 24 of 24 on 8
       questions, 7 unseen; the whole set: physics 240 of 250 as before, the shelf's eight sets 122 of 125 (118 before).
 - [ ] P9g Left: a change with both signs (a ball that falls: 490 J and -490 J; a lift's power); conditions granted in one
-      run and not in another (a horn's 443 Hz, heat of 21000 J); "after five half lives" read under `half_life` itself.
+      run and not in another (a horn's 443 Hz, heat of 21000 J); a law refused since the question can be answered without it
+      (three half lives: "only halving is needed"), and a condition asked twice in one question with two replies.
+- [x] P9l "After five half lives" put under `half_life` itself is the time, if that is the one other thing so measured
+      (2027-01-02): 12 of 12 with the reading spoiled on purpose, and "how many seconds is that" still has no answer.
 - [x] P9k The asked name taken for one near it, `probability_of_finding` for `probability_of_passing` (2027-01-02): if
       nothing is found, it is chosen again among those near, each told with what it goes with. 8 of 8 on readings spoiled
       on purpose. And less than nothing is no height under another name (7.2 m and -7.2 m). The whole set: physics 240 of
