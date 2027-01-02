@@ -1,0 +1,36 @@
+package okay.prolog.code
+
+import java.nio.file.Files
+
+/** the door, by a program that says what symdex would */
+class SymdexSuite extends munit.FunSuite:
+  private def text(id: Int, said: String) =
+    s"""{"jsonrpc":"2.0","id":$id,"result":{"content":[{"type":"text","text":"$said"}]}}"""
+  private val hello = """{"jsonrpc":"2.0","id":1,"result":{}}"""
+  /** a line read, then the lines said to it */
+  private def speaks(turns: Vector[String]*): Process =
+    val f = Files.createTempFile("symdex", ".sh")
+    Files.writeString(f, turns.map(said => "read line\n" + said.map(l => s"printf '%s\\n' '$l'\n").mkString).mkString)
+    ProcessBuilder("/bin/sh", f.toString).start()
+  // the second line read is the word that the client is ready, and wants no answer
+  private def asked[A](said: String*)(f: Symdex => Either[String, A]): Either[String, A] =
+    Symdex.of(speaks(Vector(hello), Vector.empty, said.toVector)).flatMap(s => try f(s) finally s.close())
+
+  test("a question has its own answer, whatever else is said") {
+    val answers = """{\"answers\":[{\"X\":\"A.f\"},{\"X\":\"B.g\"}]}"""
+    assertEquals(asked("no json", text(7, "of another"), text(2, answers))(_.query("calls(X, _)")),
+      Right(Vector(Map("X" -> "A.f"), Map("X" -> "B.g"))))
+  }
+
+  test("what was not found out is no empty answer") {
+    assertEquals(asked(text(2, """{\"error\":\"no relation foo\"}"""))(_.query("foo(X)")), Left("no relation foo"))
+    assert(asked(text(2, "not json"))(_.query("calls(X, _)")).isLeft)
+    assertEquals(asked()(_.query("calls(X, _)")), Left("symdex ended without an answer"))
+    assert(Symdex.of(speaks()).isLeft)
+  }
+
+  test("the edited sources out of the status") {
+    val status = "index of x\\n2 sources edited since they were compiled:\\n  a/A.scala\\n  b/B.scala\\nthe rest"
+    assertEquals(asked(text(2, status))(_.edited), Right(Vector("a/A.scala", "b/B.scala")))
+    assertEquals(asked(text(2, "index of x"))(_.edited), Right(Vector.empty))
+  }

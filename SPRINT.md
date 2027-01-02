@@ -65,5 +65,6 @@
       askings; each exam run 3+ times and its reasons judged, on a new set of questions.
 - [ ] P8b Facts and rules of two books joined, the holes of one filled by the other; bits propose the names.
 - [x] P12 Code asked as a book is: module `code`, the compiler's index, git and a model as handlers (concept §11).
-- [ ] P12a Its door for agents: a tool of okay-mlx's gateway beside `code_check`, for the folders its owner allowed.
+- [x] P12a Its door for agents: a tool of okay-mlx's gateway beside `code_check`, for the folders its owner allowed.
 - [ ] P12b `about` measured: how often the model is right of a definition it is shown.
+- [x] P12c One client of symdex, `Symdex`: public, `Checkout` and okay-mlx's `code_check` ask by it (okay-mlx had a copy).
