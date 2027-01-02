@@ -562,7 +562,7 @@ demand*).
 | `callers`, `implementers`, `affects`, `tests_for`, `reaches(Module, M)`: closures | the index, by Datalog (okay-datalog in symdex); the first argument must be known | exact |
 | `changed(File)` | git: what differs from the last commit | exact |
 | `about(S, "what it does")` | a model that is shown the source of `S` | `said` |
-| `touched`, `tested`, `untested`, `rerun`, `unused` | clauses, in `Code.prelude` | by what they ask |
+| `touched`, `tested`, `untested`, `rerun`, `unused`, `unread` | clauses, in `Code.prelude` | by what they ask |
 
 - **A name in a symbol's place**: `tests_for("Solve.ask", T)`. Several definitions so called are all meant. A name, file,
   kind or module that is not there is refused (`Unknown`), not denied: "no" would be a false answer to a slip of a
@@ -580,7 +580,10 @@ demand*).
 
 Measured (2027-01-02, this repository, by its author's own questions): of 20 questions in English and Russian, goals
 written down before the runs, Qwen4 named 19; the other was refused, not misread. 3 to 6 s a question with the start of
-the index. `unused` names also the fields of a case class that are read only by a pattern: to the index that is no call.
+the index.
+
+`unused(S, File)` is of methods nobody calls; fields of a class of which the same is true are `unread`, apart: a pattern
+reads a field, and to the index that is no call.
 
 Not here: running tests. A program that starts others needs its owner's word (okay-mlx's `code_check` has it).
 

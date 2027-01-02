@@ -8,10 +8,12 @@ import okay.scala3.*
 class CodeSuite extends munit.FunSuite:
   private val (main, test) = ("src/main/Shop.scala", "src/test/ShopSuite.scala")
   private val (total, price, print_) = ("shop/Shop.total().", "shop/Shop.price().", "shop/Shop.print().")
+  private val sum = "shop/Order#sum."
   private val suite = "shop/ShopSuite#adds()."
   private val facts: Map[String, Vector[Vector[String]]] = Map(
-    "defined_in" -> Vector(Vector(total, main), Vector(price, main), Vector(print_, main), Vector(suite, test)),
-    "kind" -> Vector(total, price, print_, suite).map(Vector(_, "method")),
+    "defined_in" -> Vector(Vector(total, main), Vector(price, main), Vector(print_, main), Vector(sum, "src/main/Order.scala"),
+      Vector(suite, test)),
+    "kind" -> Vector(total, price, print_, sum, suite).map(Vector(_, "method")),
     "test" -> Vector(Vector(suite)),
     "overrides" -> Vector.empty,
     "calls_at" -> Vector(Vector(total, price, main, "7"), Vector(price, total, main, "9"),
@@ -36,7 +38,7 @@ class CodeSuite extends munit.FunSuite:
       .map(_.map(m => Map("X" -> m("X"))).distinct)
 
   private def ask(goal: String, more: String = "", edited: Vector[String] = Vector.empty,
-      sources: Vector[String] = Vector(main, test), model: String => String = _ => "?"): Answers =
+      sources: Vector[String] = Vector(main, test, "src/main/Order.scala"), model: String => String = _ => "?"): Answers =
     val rules = Code.prelude ++ Rules.parse(more).fold(fail(_), identity)
     val p = Code.ask[Llm + Code](rules, Parse.term(goal).fold(fail(_), identity))(Code.reader[Llm + Code])
     val q = handle(p, Handler.tail[Code, Llm, Answers, Answers](pure)([X] => (op: Code[X]) => op match
@@ -71,8 +73,14 @@ class CodeSuite extends munit.FunSuite:
     assertEquals(values(ask("unused(S, \"Shop.scala\")"), "S"), Set(print_))
   }
 
+  test("a field nobody is seen to read is told apart: a pattern reads it and is no call") {
+    assertEquals(ask("unused(S, \"Order.scala\")").verdict, Verdict.No)
+    assertEquals(values(ask("unread(S, \"Order.scala\")"), "S"), Set(sum))
+    assertEquals(ask("field(S)").verdict, Verdict.Unknown)
+  }
+
   test("what the index has not seen: no No, and nothing Proved by a negation or a whole list") {
-    val more = Vector(main, test, "src/main/New.scala")
+    val more = Vector(main, test, "src/main/Order.scala", "src/main/New.scala")
     assertEquals(ask("calls(W, \"print\")", sources = more).verdict, Verdict.Unknown)
     val a = ask("untested(S)", sources = more)
     assertEquals((a.verdict, values(a, "S")), (Verdict.Assuming, Set(print_)))

@@ -38,7 +38,7 @@ object Code:
 
   /** the predicates declared, and the questions asked of every checkout */
   val prelude: Rules = Rules.parse(
-    (relations.keys.toVector.map(_.toString).sorted :+ "changed/1").map(k => s":- effect($k, exact).\n").mkString + """
+    (relations.keys.toVector.map(_.toString).sorted ++ Vector("changed/1", "field/1")).map(k => s":- effect($k, exact).\n").mkString + """
     :- effect(about/2, said).
     touched(S) :- changed(F), defined_in(S, F).
     tested(S) :- once(tests_for(S, _)).
@@ -47,7 +47,9 @@ object Code:
     rerun(T) :- touched(S), tests_for(S, T), runs(T).
     runs(T) :- kind(T, class).
     runs(T) :- kind(T, method).
-    unused(S, F) :- defined_in(S, F), kind(S, method), not test(S), not calls(_, S), not overrides(S, _).
+    unused(S, F) :- uncalled(S, F), not field(S).
+    unread(S, F) :- uncalled(S, F), field(S).
+    uncalled(S, F) :- defined_in(S, F), kind(S, method), not test(S), not calls(_, S), not overrides(S, _).
   """).fold(e => throw IllegalStateException(s"the prelude: $e"), identity)
 
   /** A GOAL ASKED OF A CHECKOUT. What the index has not seen leaves its answers open; then the goal is asked once more
@@ -60,22 +62,15 @@ object Code:
       of(behind, gap).flatMap(strict => gap match
         case Some(why) if strict.open.nonEmpty => of(behind, None).map { loose =>
           val trust = Assumption("index", why)
-          // a list of all that was found is whole only if everything was looked at
-          val sure = if collects(rules, goal) then Vector.empty else strict.ways
-          val more = loose.ways.filterNot(w => sure.exists(_.values == w.values))
+          val more = loose.ways.filterNot(w => strict.ways.exists(_.values == w.values))
             .map(w => w.copy(because = (w.because :+ trust).distinct))
-          Answers(once(sure ++ more), (strict.open ++ loose.open).distinct) }
+          Answers(once(strict.ways ++ more), (strict.open ++ loose.open).distinct) }
         case _ => pure(strict.copy(ways = once(strict.ways)))) }
 
   /** the same found in several ways is told once, by the way that takes the least on trust */
   private def once(ways: Vector[Answer]): Vector[Answer] =
     val best = ways.groupBy(_.values).map((v, ws) => v -> ws.minBy(_.because.size))
     ways.map(_.values).distinct.map(best)
-  private def collects(rules: Rules, goal: Term): Boolean =
-    def in(t: Term): Boolean = t match
-      case Term.Struct(n, args) => (n == "findall" && args.size == 3) || args.exists(in)
-      case _ => false
-    in(goal) || (rules.clauses ++ rules.handlers.values.flatten).exists(c => in(c.body))
 
   /** how far the index is behind the files, and what it does not have at all */
   private def gaps[R[_]](using In[Code, R]): (Option[String], Option[String]) ! R =
@@ -100,6 +95,9 @@ object Code:
   private def index[R[_]](behind: Option[String], open: Option[String])(using In[Code, R]): Worlds.Handles[R] =
     case (Term.Struct("changed", Vector(_)), _) => perform[Code](Code.Changed).into[R].map(_.fold(
       World.Reply.unknown, fs => World.Reply.of(fs.map(f => Term.of("changed", Term.atom(f)))*)))
+    // a pattern reads a field and calls nothing: that no call is seen says less of it than of a method
+    case (goal @ Term.Struct("field", Vector(Term.Struct(s, Vector()))), _) =>
+      pure(if fieldOf.matches(s) then World.Reply.of(goal) else World.Reply(Vector.empty))
     case (Term.Struct(n, args), _) if relations.contains(Key(n, args.size)) =>
       val sorts = relations(Key(n, args.size))
       if closures(n) && args.head.vars.nonEmpty then
@@ -142,6 +140,8 @@ object Code:
 
   /** a symbol as the index writes it; anything else in its place is a name to be found */
   private val symbol = """.*[#./)\]]""".r
+  /** of a class, `Orders#total.`; a method ends in `().`, and what an object holds is read by its name alone */
+  private val fieldOf = """.*#[^#./()]+\.""".r
   private val name = """[A-Za-z_$][\w$]*([.#][\w$]+)*""".r
 
   /** an argument in the index's own writing. What the index does not have is refused: "no" would be a false answer */
