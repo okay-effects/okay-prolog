@@ -6,18 +6,24 @@ import java.nio.file.{Files, Path}
 import java.util.concurrent.TimeUnit
 import scala.collection.mutable
 
-/** A CHECKOUT ON THIS MACHINE: git, and symdex over its MCP door, one process for as long as this is open */
-final class Checkout(root: Path, symdex: Path => Either[String, Symdex] = Symdex.at) extends AutoCloseable:
+/** A CHECKOUT ON THIS MACHINE: git, and symdex over its MCP door, one process for as long as this is open. A
+ * program that asks the index for longer than `seconds` is told so at each question more: what is left is not known */
+final class Checkout(root: Path, symdex: Path => Either[String, Symdex] = Symdex.at, seconds: Int = 40)
+    extends AutoCloseable:
   import Checkout.*
 
   /** the handler of `Code`. One program sees one state of the files: what was asked is not asked again */
   def on[R[_], Rest[_], A](p: A ! R)(using Split[Code, R, Rest]): A ! Rest =
     val asked = mutable.HashMap.empty[(String, String), Either[String, Vector[Map[String, String]]]]
+    val until = System.nanoTime() + seconds * 1_000_000_000L
+    def index(goal: String, rules: String) =
+      if System.nanoTime() >= until then Left(s"$seconds s of questions to the index are over: ask a narrower goal")
+      else opened.flatMap(_.query(goal, rules))
     lazy val edited = opened.flatMap(_.edited)
     lazy val sources = tracked.map(_.filter(f => source.matches(f) && !aside.exists(f"/$f".contains(_))))
     lazy val changed = differ
     handle(p, Handler.tail[Code, Rest, A, A](pure)([X] => (op: Code[X]) => op match
-      case Code.Ask(goal, rules) => asked.getOrElseUpdate((goal, rules), opened.flatMap(_.query(goal, rules)))
+      case Code.Ask(goal, rules) => asked.getOrElseUpdate((goal, rules), index(goal, rules))
       case Code.Edited => edited
       case Code.Sources => sources
       case Code.Changed => changed

@@ -11,6 +11,7 @@ class CodeSuite extends munit.FunSuite:
   private val sum = "shop/Order#sum."
   private val suite = "shop/ShopSuite#adds()."
   private val facts: Map[String, Vector[Vector[String]]] = Map(
+    "uncalled" -> Vector(Vector(print_, main), Vector(sum, "src/main/Order.scala")),
     "defined_in" -> Vector(Vector(total, main), Vector(price, main), Vector(print_, main),
       Vector(sum, "src/main/Order.scala"), Vector(suite, test)),
     "kind" -> Vector(total, price, print_, sum, suite).map(Vector(_, "method")),
@@ -20,6 +21,7 @@ class CodeSuite extends munit.FunSuite:
       Vector(suite, total, test, "4")),
     "tests_for" -> Vector(Vector(total, suite), Vector(price, suite)))
 
+  private val asks = scala.collection.mutable.Buffer.empty[String]
   /** the index: an atom over the facts, `@name` a symbol's last name */
   private def asked(goal: String, rules: String): Either[String, Vector[Map[String, String]]] =
     def rows(goal: String): Either[String, Vector[Map[String, String]]] =
@@ -33,7 +35,7 @@ class CodeSuite extends munit.FunSuite:
             if a.startsWith("\"") then Option.when(a == s"\"$v\"")(m)
             else if a.startsWith("@") then Option.when(named(a).contains(v))(m)
             else Option.when(m.getOrElse(a, v) == v)(m.updated(a, v))) }))
-    if rules.isEmpty then rows(goal)
+    if rules.isEmpty || goal.startsWith("uncalled(") then rows(goal)
     else rows(rules.drop(rules.indexOf(":-") + 3).stripSuffix("."))
       .map(_.map(m => Map("X" -> m("X"))).distinct)
 
@@ -43,7 +45,7 @@ class CodeSuite extends munit.FunSuite:
     val rules = Code.prelude ++ Rules.parse(more).fold(fail(_), identity)
     val p = Code.ask[Llm + Code](rules, Parse.term(goal).fold(fail(_), identity))(Code.reader[Llm + Code])
     val q = handle(p, Handler.tail[Code, Llm, Answers, Answers](pure)([X] => (op: Code[X]) => op match
-      case Code.Ask(g, rs) => asked(g, rs)
+      case Code.Ask(g, rs) => { asks += g; asked(g, rs) }
       case Code.Edited => Right(edited)
       case Code.Sources => Right(sources)
       case Code.Changed => Right(Vector(main))
@@ -72,6 +74,15 @@ class CodeSuite extends munit.FunSuite:
     assertEquals(ask("untested(S)").verdict, Verdict.Proved)
     assertEquals(values(ask("rerun(T)"), "T"), Set(suite))
     assertEquals(values(ask("unused(S, \"Shop.scala\")"), "S"), Set(print_))
+  }
+
+  test("what nobody calls is asked of the whole checkout at once, and is no more than trusted with a gap in it") {
+    asks.clear()
+    assertEquals(values(ask("unused(S, F)"), "S"), Set(print_))
+    assert(asks.size < 5, asks.mkString("\n"))
+    val a = ask("unused(S, F)", sources = Vector(main, test, "src/main/Order.scala", "src/main/New.scala"))
+    assertEquals((a.verdict, values(a, "S")), (Verdict.Assuming, Set(print_)))
+    assertEquals(ask("unused(S, \"Order.scala\")", edited = Vector(main)).verdict, Verdict.Unknown)
   }
 
   test("a field nobody is seen to read is told apart: a pattern reads it and is no call") {

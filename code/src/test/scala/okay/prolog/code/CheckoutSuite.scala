@@ -31,6 +31,13 @@ class CheckoutSuite extends munit.FunSuite:
       Right(Set("src/A.scala", "src/B.scala", "src/With space.scala")))
   }
 
+  test("a program that has asked for its time is told so, and not answered no") {
+    val c = Checkout(Files.createTempDirectory("slow"), _ => fail("asked after its time"), seconds = 0)
+    val a = run(c.on[Code, Pure, Either[String, Vector[Map[String, String]]]](
+      perform[Code](Code.Ask("defined_in(S, F)")).into[Code]))
+    assert(a.left.exists(_.contains("narrower")), a)
+  }
+
   test("where there is no git, it is said so") {
     assert(asked(Files.createTempDirectory("plain"), Code.Changed).isLeft)
   }

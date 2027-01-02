@@ -562,6 +562,7 @@ demand*).
 | `callers`, `implementers`, `affects`, `tests_for`, `reaches(Module, M)`: closures | the index, by Datalog (okay-datalog in symdex); the first argument must be known | exact |
 | `changed(File)` | git: what differs from the last commit | exact |
 | `about(S, "what it does")` | a model that is shown the source of `S` | `said` |
+| `uncalled(S, File)`: methods nobody calls | the index, one goal with rules of its own; not known with a gap in it | exact |
 | `touched`, `tested`, `untested`, `rerun`, `unused`, `unread` | clauses, in `Code.prelude` | by what they ask |
 
 - **A name in a symbol's place**: `tests_for("Solve.ask", T)`. Several definitions so called are all meant. A name, file,
@@ -572,6 +573,9 @@ demand*).
   on trust, and what only so comes out carries the assumption `index: …`, which names the files. A fact found in an
   index that is behind the files carries `stale: …`.
 - **Closures are the index's**, not clauses over `calls`: a call graph has cycles, and the engine has no tabling.
+- **A goal has 40 s of the index** (`Checkout`): what it asks after that is not known, and it says so. A clause that
+  asks several questions of every definition is for a file, not for a checkout: what is of a whole checkout is one goal
+  of Datalog (`uncalled`, 0.06 s where the clause took over two minutes on okay-mlx, 2027-01-02).
 - **Against symdex's own `query`**: that is Datalog over the index alone. Here the index, git, a model and a memory meet
   in one rule, a model's word stays marked as its word, and what was not looked at is told from what is not there.
   For a question of the index alone `query` is enough.

@@ -31,8 +31,14 @@ object Code:
     "calls" -> Vector(Symbol, Symbol), "extends" -> Vector(Symbol, Symbol), "overrides" -> Vector(Symbol, Symbol),
     "given_for" -> Vector(Symbol, Symbol), "module_uses" -> Vector(Module, Module),
     "callers" -> Vector(Symbol, Symbol), "implementers" -> Vector(Symbol, Symbol),
-    "affects" -> Vector(Symbol, Symbol), "tests_for" -> Vector(Symbol, Symbol), "reaches" -> Vector(Module, Module))
+    "affects" -> Vector(Symbol, Symbol), "tests_for" -> Vector(Symbol, Symbol), "reaches" -> Vector(Module, Module),
+    "uncalled" -> Vector(Symbol, File))
     .map((n, s) => Key(n, s.size) -> s).toMap
+  /** METHODS NOBODY CALLS, asked as one goal with its own rules: of a whole checkout that is a question, where a clause
+   * of the prelude would ask several of every method there is */
+  private val own = Map("uncalled" -> """called(S) :- calls(A, S).
+overriding(S) :- overrides(S, T).
+uncalled(S, F) :- defined_in(S, F), kind(S, "method"), not test(S), not called(S), not overriding(S).""")
   /** computed from their first argument; without it they would be of the whole checkout by itself */
   private val closures = Set("callers", "implementers", "affects", "tests_for", "reaches")
 
@@ -50,7 +56,6 @@ object Code:
     runs(T) :- kind(T, method).
     unused(S, F) :- uncalled(S, F), not field(S).
     unread(S, F) :- uncalled(S, F), field(S).
-    uncalled(S, F) :- defined_in(S, F), kind(S, method), not test(S), not calls(_, S), not overrides(S, _).
   """).fold(e => throw IllegalStateException(s"the prelude: $e"), identity)
 
   /** A GOAL ASKED OF A CHECKOUT. What the index has not seen leaves its answers open; then the goal is asked once more
@@ -103,6 +108,8 @@ object Code:
       val sorts = relations(Key(n, args.size))
       if closures(n) && args.head.vars.nonEmpty then
         pure(World.Reply.unknown(s"$n wants its first argument known"))
+      // it rests on what is not there: with a gap in the index nothing of it is known
+      else if own.contains(n) && open.nonEmpty then pure(World.Reply.unknown(open.mkString))
       else args.zip(sorts).zipWithIndex.foldLeft(pure[Either[String, Vector[String]], R](Right(Vector.empty))) {
         case (acc, ((a, sort), i)) => acc.flatMap {
           case Left(why) => pure(Left(why))
@@ -111,7 +118,8 @@ object Code:
         case Right(places) =>
           // a call is told with its places
           val (asked, at) = if n == "calls" then ("calls_at", Vector("File", "Line")) else (n, Vector.empty)
-          perform[Code](Code.Ask(s"$asked(${(places ++ at).mkString(", ")})")).into[R].map(_.fold(
+          perform[Code](Code.Ask(s"$asked(${(places ++ at).mkString(", ")})", own.getOrElse(n, "")))
+            .into[R].map(_.fold(
             World.Reply.unknown, rows =>
               val known = rows.map(row => args.zip(sorts).zipWithIndex.map { case ((a, sort), i) =>
                 row.get(s"V$i").fold(a)(term(_, sort)) } -> seen(n, args, row))
@@ -127,7 +135,7 @@ object Code:
       case "calls" => for f <- row.get("File"); l <- row.get("Line") yield s"$f:$l"
       case "calls_at" => for f <- at(2); l <- at(3) yield s"$f:$l"
       case "ref_at" => for f <- at(1); l <- at(2) yield s"$f:$l"
-      case "defined_in" => at(1)
+      case "defined_in" | "uncalled" => at(1)
       case _ => None
 
   private def plain(t: Term): String = t match
