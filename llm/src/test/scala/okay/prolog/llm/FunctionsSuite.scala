@@ -240,6 +240,23 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(Exam.counted("3 apples", Vector("time", "half_life")), None)
   }
 
+  test("a condition of one question is asked once, however often the program is") {
+    val r = Joined.ready(Rules.parse(""":- solver(a(decay_constant:"s^-1", half_life:"s"),
+      formula("decay_constant * half_life = 0.5")) @ stated("A").
+      :- solver(b(share:"1", decay_constant:"s^-1", time:"s"), formula("share = decay_constant * time"))
+      @ stated("B").""")
+      .fold(w => fail(w), identity))
+    var asked = Vector.empty[String]
+    val t = run(Llm.fake[Llm, Pure, Option[Told]] { q =>
+      if q.startsWith("Read the question") then
+        "{\"known\":[{\"name\":\"time\",\"value\":\"4 half lives\"}],\"target\":\"share\"}"
+      else { asked :+= q; "{\"why\":\"\",\"answer\":\"yes\"}" } }(
+      Functions.byLaws[Llm](Program(r), "What share after 4 half lives?"))).get
+    assertEquals(t.values, Vector("2"))
+    assert(asked.nonEmpty)
+    assertEquals(asked.distinct, asked)
+  }
+
   test("so many of a quantity, told under its own name, are the one other thing so measured") {
     val s = okay.calc.Quantity.parse("1 s").get.dim
     def read(names: Vector[(String, okay.calc.Dim)], target: String) = run(Llm.fake[Llm, Pure, Exam.Reading](_ =>

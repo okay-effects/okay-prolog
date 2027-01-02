@@ -88,12 +88,15 @@ object Exam:
   type Told = Map[Term, World.Reply]
   def answer(rules: Rules, reading: Reading, question: String, told: Told): (Told, Answers) ! Llm =
     type Asking[X] = (Llm + State % Told)[X]
-    val once: Worlds.Handles[Asking] =
-      case (goal @ Term.Struct("holds", _), because) => State.get[Told, Asking].flatMap(_.get(goal) match
-        case Some(reply) => pure(reply)
-        case None => Reader.holds[Asking](question)((goal, because)).flatMap(reply =>
-          State.modify[Told, Asking](_.updated(goal, reply)).map(_ => reply)))
-    State.run[Told, Asking, Llm, Answers](told)(Solve.ask[Asking](rules, reading.goal)(Worlds.all[Asking](once)))
+    State.run[Told, Asking, Llm, Answers](told)(
+      Solve.ask[Asking](rules, reading.goal)(Worlds.all[Asking](once[Asking](question, Set.empty))))
+  /** a condition is asked of the model once, and its reply stands */
+  private[llm] def once[R[_]](question: String, zeros: Set[String])(using In[Llm, R], In[State % Told, R]):
+      Worlds.Handles[R] =
+    case (goal @ Term.Struct("holds", _), because) => State.get[Told, R].flatMap(_.get(goal) match
+      case Some(reply) => pure(reply)
+      case None => Reader.holds[R](question, zeros)((goal, because)).flatMap(reply =>
+        State.modify[Told, R](_.updated(goal, reply)).map(_ => reply)))
 
   /** a question read: what is asked and what is known, each a choice among the books' quantities; `unread`: values
    * whose number or unit could not be read, which are not known then, and are said; `counts`: values told in the

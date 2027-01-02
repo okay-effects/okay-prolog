@@ -4,6 +4,7 @@ import okay.effects.json.Json
 import okay.llm.{Ask, Llm, Sampling}
 import okay.prolog.*
 import okay.scala3.*
+import okay.scala3.std.State
 
 /** A PROGRAM TO BE ASKED: its text, and who answers its goals (`qwen.Package` by weights where it can) */
 trait Program:
@@ -293,9 +294,13 @@ object Functions:
 
   /** WHAT IS TOLD IN THE MEASURE OF ANOTHER QUANTITY, "after 3 half lives", is that many of it. If the other is not
    * told, two different values are put for it: what comes out the same of both does not depend on it, and is the
-   * answer; what does not is not known */
+   * answer; what does not is not known. The conditions are those of one question, and are asked once */
   private def found[R[_]](program: Program, question: String, r: Exam.Reading)(using In[Llm, R]): Told ! R =
-    def ask(r: Exam.Reading) = program.ask[R](r.goal)(Reader.holds[R](question,
+    type Asking[X] = (R + State % Exam.Told)[X]
+    State.run[Exam.Told, Asking, R, Told](Map.empty)(tried[Asking](program, question, r)).map(_._2)
+  private def tried[R[_]](program: Program, question: String, r: Exam.Reading)(using
+      In[Llm, R], In[State % Exam.Told, R]): Told ! R =
+    def ask(r: Exam.Reading) = program.ask[R](r.goal)(Exam.once[R](question,
       r.known.filter(_._2.value.isZero).keySet)).map(weighed(program.rules, r, _))
     def put(r: Exam.Reading) = r.copy(known = r.known ++ r.counts.flatMap { case (n, (k, of)) =>
       r.known.get(of).map(q => n -> q.copy(value = q.value * k)) })
