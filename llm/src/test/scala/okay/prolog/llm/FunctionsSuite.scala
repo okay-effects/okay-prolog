@@ -375,6 +375,17 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals((s.known.keySet, s.unread), (Set.empty[String], Vector("mass is '5 пудов'", "way is '4 м'")))
   }
 
+  test("two values of one name are of two things: none of them is taken for the one a law speaks of") {
+    def read(one: String, other: String) = run(Llm.fake[Llm, Pure, Exam.Reading](_ =>
+      s"{\"known\":[{\"name\":\"mass\",\"value\":\"$one\"},{\"name\":\"way\",\"value\":\"5 m\"}," +
+        s"{\"name\":\"mass\",\"value\":\"$other\"}],\"target\":\"force\"}")(
+      Exam.read[Llm](Vector("mass", "way", "force"), "?")))
+    val two = read("1000 kg", "2000 kg")
+    assertEquals((two.known.keySet, two.several), (Set("way"), Vector("mass is 1000 kg and 2000 kg")))
+    val same = read("1000 g", "1 kg")
+    assertEquals((same.known.keySet, same.several), (Set("way", "mass"), Vector.empty))
+  }
+
   test("one number told once is not the first and the last value at once: which it is, is a choice") {
     val names = Vector("mass", "velocity", "initial_velocity", "change_in_kinetic_energy")
     val both = "{\"known\":[{\"name\":\"velocity\",\"value\":\"6 m/s\"},{\"name\":\"initial_velocity\",\"value\":" +

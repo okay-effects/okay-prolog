@@ -97,9 +97,10 @@ object Exam:
 
   /** a question read: what is asked and what is known, each a choice among the books' quantities; `unread`: values
    * whose number or unit could not be read, which are not known then, and are said; `counts`: values told in the
-   * measure of another quantity, `3 half lives`: how many of which */
+   * measure of another quantity, `3 half lives`: how many of which; `several`: what was told of two things by one name,
+   * the masses of two bodies. None of them is the mass the laws speak of, so it is not known */
   final case class Reading(target: String, known: Map[String, Quantity], unread: Vector[String] = Vector.empty,
-      counts: Map[String, (okay.calc.Rational, String)] = Map.empty):
+      counts: Map[String, (okay.calc.Rational, String)] = Map.empty, several: Vector[String] = Vector.empty):
     /** the reading as `read` is answered */
     def json: String = Json.obj("known" -> Json.Arr(known.toVector.sortBy(_._1).map((n, q) =>
       Json.obj("name" -> Json.Str(n), "value" -> Json.Str(Functions.shown(q))))), "target" -> Json.Str(target)).render
@@ -136,7 +137,10 @@ object Exam:
         value(v).flatMap(fits(n, _)).map(n -> _).toLeft(n -> v))
       val (counts, lost) = unread.partitionMap((n, v) =>
         counted(v, names.filterNot(_ == n)).map(n -> _).toLeft(s"$n is '$v'"))
-      (Reading(target, known.toMap, lost, counts.toMap), told.toMap) }.flatMap { (r, told) =>
+      // the last of two different values was taken: 2000 kg of two bodies that attract each other, and their weight
+      val several = known.groupMap(_._1)(_._2).filter((_, qs) => qs.exists(!Joined.near(qs.head, _)))
+      (Reading(target, known.toMap -- several.keys, lost, counts.toMap, several.toVector.sortBy(_._1).map((n, qs) =>
+        s"$n is ${qs.distinct.map(Functions.shown).mkString(" and ")}")), told.toMap) }.flatMap { (r, told) =>
         // a zero that no number of the question is has to be in its words, unless it was another before or after:
         // what is thrown up at 7 m/s does stop
         def moves(x: String) = r.known.get(if x.startsWith(initial) then x.stripPrefix(initial) else s"$initial$x")

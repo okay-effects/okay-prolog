@@ -89,7 +89,8 @@ final case class Told(reading: Exam.Reading, answers: Answers, unused: Vector[St
   val values: Vector[String] =
     answers.ways.map(_.values("Value")).collect { case Term.Num(q) => Functions.written(q) }.distinct
   /** why no more is told */
-  def open: Vector[String] = answers.open ++ reading.unread.map(u => s"$u, which could not be read")
+  def open: Vector[String] = answers.open ++ reading.unread.map(u => s"$u, which could not be read") ++
+    reading.several.map(u => s"$u, values of more than one thing")
   /** "how much does it lose": a change with a minus, said as the loss it is */
   def less: String = values match
     case Vector(v) if name.startsWith("change in ") && v.startsWith("-") =>
