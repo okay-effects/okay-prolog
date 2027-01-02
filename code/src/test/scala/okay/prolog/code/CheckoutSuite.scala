@@ -27,7 +27,8 @@ class CheckoutSuite extends munit.FunSuite:
     put("src/A.scala", "two")
     put("src/With space.scala", "new")
     assertEquals(asked(dir, Code.Changed), Right(Vector("src/A.scala", "src/With space.scala")))
-    assertEquals(asked(dir, Code.Sources).map(_.toSet), Right(Set("src/A.scala", "src/B.scala", "src/With space.scala")))
+    assertEquals(asked(dir, Code.Sources).map(_.toSet),
+      Right(Set("src/A.scala", "src/B.scala", "src/With space.scala")))
   }
 
   test("where there is no git, it is said so") {

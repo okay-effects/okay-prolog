@@ -166,8 +166,8 @@ object Code:
       perform[Code](Code.Text(plain(s))).into[R].flatMap {
         case Left(why) => pure(World.Reply.unknown(why))
         case Right(text) =>
-          val asked = s"A definition in a program:\n\n${text.take(6000)}\n\nIs this true of it: $what?\nGo by what is " +
-            "written there. Reply as {\"why\":\"…\",\"answer\":\"yes\"}, the reason in a few words; `unclear` if the " +
+          val asked = s"A definition in a program:\n\n${text.take(6000)}\n\nIs this true of it: $what?\nGo by what " +
+            "is written there. Reply as {\"why\":\"…\",\"answer\":\"yes\"}, the reason in a few words; `unclear` if the " +
             "text does not tell."
           val schema = "{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\"},\"answer\":{\"enum\":" +
             "[\"yes\",\"no\",\"unclear\"]}},\"required\":[\"why\",\"answer\"],\"additionalProperties\":false}"
