@@ -52,8 +52,10 @@
       (velocity 0 there), and where two names may be one a zero is told to be a number as any other. 24 of 24 on 8
       questions, 7 unseen; the whole set: physics 240 of 250 as before, the shelf's eight sets 122 of 125 (118 before).
 - [ ] P9g Left: a change with both signs (a ball that falls: 490 J and -490 J; a lift's power); conditions granted in one
-      run and not in another (a horn's 443 Hz, heat of 21000 J); a law refused since the question can be answered without it
-      (three half lives: "only halving is needed"), and a condition asked twice in one question with two replies.
+      run and not in another (a horn's 443 Hz, heat of 21000 J); the energy of a level
+      (an electron in a box, one held as by a spring) has no answer.
+- [x] P9m A law is not refused for the question's being answered without it, and a condition of one question is asked
+      once (2027-01-02). The whole set: physics 241 of 250, the shelf 123 of 125, waves 9 of 9; no right answer lost.
 - [x] P9l "After five half lives" put under `half_life` itself is the time, if that is the one other thing so measured
       (2027-01-02): with the reading spoiled on purpose 10 of 12 right, the two left refused by a condition (P9g), and
       "how many seconds is that" still has no answer.
