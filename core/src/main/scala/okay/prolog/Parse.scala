@@ -30,10 +30,11 @@ object Parse:
     case Open
   private final case class At(token: Token, line: Int)
 
-  private val number = """[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?""".r
-  private val word = """[a-z][A-Za-z0-9_]*(#[0-9]+)?""".r
-  private val variable = """[A-Z_][A-Za-z0-9_]*""".r
-  private val sign = """:-|->|\\=|=:=|=<|>=|\[\]|[-+*/^=<>:;,.|()\[\]~@]""".r
+  private val signs = Vector(":-", "->", "\\=", "=:=", "=<", ">=", "[]") ++ "-+*/^=<>:;,.|()[]~@".map(_.toString)
+  private def digit(c: Char) = c >= '0' && c <= '9'
+  private def small(c: Char) = c >= 'a' && c <= 'z'
+  private def great(c: Char) = (c >= 'A' && c <= 'Z') || c == '_'
+  private def letter(c: Char) = small(c) || great(c) || digit(c)
 
   private def lex(text: String): Vector[At] =
     val out = Vector.newBuilder[At]
@@ -51,16 +52,29 @@ object Parse:
       if i >= text.length then fail(s"a text opened by $q does not end")
       i += 1
       b.result()
+    // read where it stands: a copy of the rest for each word is quadratic, 17 s for a book of 125 KB in Scala Native
+    def past(from: Int, is: Char => Boolean) = { var j = from; while j < text.length && is(text(j)) do j += 1; j }
+    def at(j: Int, is: Char => Boolean) = j < text.length && is(text(j))
+    def taken(end: Int) = { val s = text.substring(i, end); i = end; s }
+    /** `12`, `1.5`, `6.63e-34` */
+    def number(): Int =
+      val whole = past(i, digit)
+      val part = if at(whole, _ == '.') && at(whole + 1, digit) then past(whole + 1, digit) else whole
+      val power = if at(part + 1, c => c == '-' || c == '+') then part + 2 else part + 1
+      if at(part, c => c == 'e' || c == 'E') && at(power, digit) then past(power, digit) else part
+    /** a name, with its meaning's index if it has one: `bank#2` */
+    def word(): Int =
+      val end = past(i, letter)
+      if at(end, _ == '#') && at(end + 1, digit) then past(end + 1, digit) else end
     def called() = if i < text.length && text(i) == '(' then { i += 1; out += At(Token.Open, line) }
     while i < text.length do
-      val rest = text.substring(i)
       val c = text(i)
       if c.isWhitespace then skip(1)
-      else if c == '%' then skip(rest.indexOf('\n') match { case -1 => rest.length; case n => n })
+      else if c == '%' then i = past(i, _ != '\n')
       else if c == '"' then out += At(Token.Quoted(quoted('"')), line)
       else if c == '\'' then { out += At(Token.Name(quoted('\'')), line); called() }
-      else number.findPrefixOf(rest).map { n =>
-        i += n.length
+      else if digit(c) then
+        val n = taken(number())
         // `6.63e-34`, written out: no digit is lost
         val value = Rational.parse(if n.exists("eE".contains(_)) then java.math.BigDecimal(n).toPlainString else n)
           .getOrElse(fail(s"not a number: $n"))
@@ -72,13 +86,11 @@ object Parse:
           Units.parse(u).getOrElse(fail(s"not a unit: $u")) }
         out += At(Token.Number(unit.fold(Quantity(value, okay.calc.Dim.none))(u =>
           Quantity(value * u.scale, u.dim))), line)
-      }.orElse(word.findPrefixOf(rest).map { w =>
-        i += w.length
-        out += At(Token.Name(w), line)
-        called()
-      }).orElse(variable.findPrefixOf(rest).map { v => i += v.length; out += At(Token.Variable(v), line) })
-        .orElse(sign.findPrefixOf(rest).map { s => i += s.length; out += At(Token.Sign(s), line) })
-        .getOrElse(fail(s"'$c' was not expected"))
+      else if small(c) then { out += At(Token.Name(taken(word())), line); called() }
+      else if great(c) then out += At(Token.Variable(taken(past(i, letter))), line)
+      else
+        val s = signs.find(text.startsWith(_, i)).getOrElse(fail(s"'$c' was not expected"))
+        out += At(Token.Sign(taken(i + s.length)), line)
     out.result()
 
   private final class Reader(tokens: Vector[At]):

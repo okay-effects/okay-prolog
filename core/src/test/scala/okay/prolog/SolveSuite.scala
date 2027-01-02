@@ -165,3 +165,20 @@ class SolveSuite extends munit.FunSuite:
     val r = rules("down(0). down(N) :- N > 0, M is N - 1, down(M).")
     assertEquals(Solve.alone(r, goal("down(20000)"), steps = 200000).verdict, Verdict.Proved)
   }
+
+  test("words are read where they stand, to their ends") {
+    def text(s: String) = Parse.term(s).map(_.toString)
+    for (s, same) <- Vector("p(1.5e-3,2E2)." -> "p(0.0015, 200)", "p(bank#2,X1_a,_Y)" -> "p(bank#2, X1_a, _Y)",
+        "X=<1,X\\=2,X>=0,X=:=1" -> "X =< 1, X \\= 2, X >= 0, X =:= 1", "p([],[a|T])" -> "p([], [a|T])") do
+      assertEquals(text(s), text(same))
+    assertEquals(Parse.terms("p(1).\n% said, and no more\nq(2). % the end").map(_.size), Right(2))
+    assert(Parse.terms("p(1).\n\nq(&).").left.exists(_.startsWith("line 3:")))
+  }
+
+  test("a long text is read in time that grows as it does") {
+    val law = "fact(one, \"what the book says of it, in its own words\").  % a remark\n"
+    val from = System.nanoTime()
+    assertEquals(Parse.terms(law * 8000).map(_.size), Right(8000))
+    // it was minutes in Scala Native while the rest of the text was copied for each word
+    assert(System.nanoTime() - from < 20e9.toLong)
+  }
