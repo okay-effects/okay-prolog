@@ -269,7 +269,8 @@ object Functions:
    * told, two different values are put for it: what comes out the same of both does not depend on it, and is the
    * answer; what does not is not known */
   private def found[R[_]](program: Program, question: String, r: Exam.Reading)(using In[Llm, R]): Told ! R =
-    def ask(r: Exam.Reading) = program.ask[R](r.goal)(Reader.holds[R](question)).map(weighed(program.rules, r, _))
+    def ask(r: Exam.Reading) = program.ask[R](r.goal)(Reader.holds[R](question,
+      r.known.filter(_._2.value.isZero).keySet)).map(weighed(program.rules, r, _))
     def put(r: Exam.Reading) = r.copy(known = r.known ++ r.counts.flatMap { case (n, (k, of)) =>
       r.known.get(of).map(q => n -> q.copy(value = q.value * k)) })
     val dims = program.rules.joined.quantities.toMap

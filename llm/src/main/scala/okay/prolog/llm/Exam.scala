@@ -151,25 +151,40 @@ object Exam:
           if yes then r else r.copy(known = r.known - x)))).map(_ -> told) }.flatMap { (r, told) =>
         // one number of the question is not both the first and the last value, unless it does not change
         twice(r.known, told, question).foldLeft(pure[Reading, R](r))((acc, x) =>
-          acc.flatMap(r => moment(r, x, question))) }.map(alone(_, names.toSet))
+          acc.flatMap(r => moment(r, x, question))) }.flatMap(highest(_, names.toSet, question))
+      .map(alone(_, names.toSet))
   /** whether the question tells in words that it is 0: "at rest", "stops". What those words say is a choice, and they
    * are to be the question's: "at a steady speed" was read as a speed of 0 */
   private def nothing[R[_]](x: String, question: String)(using In[Llm, R]): Boolean ! R =
-    def plain(s: String) = s.toLowerCase.split("[^\\p{L}\\p{N}]+").filter(_.nonEmpty).mkString(" ", " ", " ")
     val name = x.replace('_', ' ')
     val none = s"there is no $name: something is at rest, begins from rest, stops, or gets none"
     val choices = Vector(none, s"the $name stays the same, and how great it is is not told",
       s"nothing is said of the $name")
+    inWords(s"What do its words tell of the $name?", choices, question).map(_.contains(none))
+  /** WHAT IS THROWN UP HAS NO VELOCITY WHERE IT IS HIGHEST: the question takes it for known, and the reading left
+   * it out in two runs of three. That the highest place is asked for stands on words of the question too */
+  private def highest[R[_]](r: Reading, names: Set[String], question: String)(using In[Llm, R]): Reading ! R =
+    val (height, velocity) = ("height", "velocity")
+    r.known.get(s"$initial$velocity").filter(v => !v.value.isZero && r.target == height && names(velocity) &&
+      !r.known.contains(velocity) && !r.several.exists(_.startsWith(s"$velocity is "))).fold(pure[Reading, R](r)) { v =>
+        val top = "the greatest one: it goes up by itself as far as it gets"
+        inWords("Which height does it ask for?", Vector(top, "the height it is at after some time, or at some speed",
+          "the height something else lifts it to, or another one"), question).map(w => if !w.contains(top) then r
+            else r.copy(known = r.known.updated(velocity, v.copy(value = okay.calc.Rational(BigInt(0)))))) }
+  /** a choice among `choices`, if the words it is made by are the question's */
+  private def inWords[R[_]](asked: String, choices: Vector[String], question: String)(using
+      In[Llm, R]): Option[String] ! R =
+    def plain(s: String) = s.toLowerCase.split("[^\\p{L}\\p{N}]+").filter(_.nonEmpty).mkString(" ", " ", " ")
     val schema = "{\"type\":\"object\",\"properties\":{\"words\":{\"type\":\"string\"},\"which\":{\"enum\":[" +
       choices.map(Json.Str(_).render).mkString(",") +
       "]}},\"required\":[\"words\",\"which\"],\"additionalProperties\":false}"
-    val text = s"A question: $question\n\nWhat do its words tell of the $name?\n" +
+    val text = s"A question: $question\n\n$asked\n" +
       s"${choices.map("- " + _).mkString("\n")}\nDo not solve the question. Reply as " +
       "{\"words\":\"…\",\"which\":\"…\"}: the words of the question that tell it, copied, and the words of one line."
     Llm.complete[R](Reader.held(Reader.say(text, 200), "nothing", schema)).map(f => scala.util.Try {
       val j = Json.fromText(f.reply.content)
       val words = plain(j("words").string)
-      j("which").string == none && !words.isBlank && plain(question).contains(words) }.getOrElse(false))
+      Some(j("which").string).filter(_ => !words.isBlank && plain(question).contains(words)) }.toOption.flatten)
   /** `3 half lives`: a number of another quantity, by its name */
   def counted(told: String, names: Vector[String]): Option[(okay.calc.Rational, String)] =
     def plain(s: String) = s.toLowerCase.split("[^a-z]+").toVector.filter(_.nonEmpty).map(w =>

@@ -224,8 +224,9 @@ object Reader:
             case_[Rest](passage, j).flatMap(c => ends[Rest](passage, j, known).map(e => all :+ sentence(j, c, e))))))
             .flatMap(k)))
 
-  /** `holds(Condition)` ASKED OF WHAT A QUESTION TELLS: yes, no, or, when the reply cannot be read, not known */
-  def holds[Rest[_]](question: String)(using In[Llm, Rest]): Worlds.Handles[Rest] =
+  /** `holds(Condition)` ASKED OF WHAT A QUESTION TELLS: yes, no, or, when the reply cannot be read, not known.
+   * `zeros`: what the question tells to be 0 */
+  def holds[Rest[_]](question: String, zeros: Set[String] = Set.empty)(using In[Llm, Rest]): Worlds.Handles[Rest] =
     case (goal @ Term.Struct("holds", Vector(Term.Text(what))), _) =>
       val text = s"A question: $question\n\n" + (if what.startsWith(Joined.ofLaw) then
           s"May it be taken in this question that: $what?\nThink of everything that acts there, a machine or a " +
@@ -240,7 +241,12 @@ object Reader:
           (if Joined.ofOne(what) then
             // that both numbers are told was reason enough for it: a crate a crane lifts does not fall
             "Do not solve the question. Think of what happens there and of everything that acts there, a machine or a " +
-              "person too. Say `no` if the two would then not be one and the same, or if the question tells against it.\n"
+              "person too. Say `no` if the two would then not be one and the same, or if the question tells " +
+              "against it.\n" +
+              // "it gets no heat, so heat is no energy added": that there is none was taken for a no
+              zeros.toVector.sorted.filter(z => s"\\b$z\\b".r.findFirstIn(what).nonEmpty).map(z =>
+                s"The question tells that the ${z.replace('_', ' ')} is 0. That is a number as any other: that " +
+                  "there is none of it is no reason for a no.\n").mkString
           else "Do not solve the question. Say `no` only if what the question tells is against it.\n")) +
         "Reply as {\"why\":\"…\",\"answer\":\"yes\"}, the reason in a few words."
       val schema = "{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\"},\"answer\":{\"enum\":" +

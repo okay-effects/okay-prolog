@@ -291,6 +291,33 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(read("A load moves at 0 m/s.", "none"), Set("velocity"))
   }
 
+  test("what is thrown up has no velocity where it is highest, if it is that height the question asks for") {
+    val top = "the greatest one: it goes up by itself as far as it gets"
+    def read(words: String, which: String, target: String = "height") =
+      val replies = Iterator(s"{\"known\":[{\"name\":\"initial_velocity\",\"value\":\"9 m/s\"}]," +
+        s"\"target\":\"$target\"}",
+        s"{\"words\":\"$words\",\"which\":\"$which\"}")
+      val r = run(Llm.fake[Llm, Pure, Exam.Reading](_ => replies.next())(Exam.read[Llm](
+        Vector("height", "velocity", "initial_velocity", "mass"), "Thrown up at 9 m/s, how high does it go?")))
+      (r.known.get("velocity").map(Functions.shown), replies.hasNext)
+    assertEquals(read("how high does it go", top), (Some("0 m/s"), false))
+    assertEquals(read("how high is it at last", top), (None, false))
+    assertEquals(read("how high", "the height it is at after some time, or at some speed"), (None, false))
+    // not asked where it says nothing
+    assertEquals(read("how high", top, target = "mass"), (None, true))
+  }
+
+  test("a quantity that is 0 may be another one as any other may, and that is said where it is asked") {
+    def asked(zeros: Set[String]) =
+      var text = ""
+      run(Llm.fake[Llm, Pure, World.Reply] { t => text = t; "{\"why\":\"\",\"answer\":\"yes\"}" }(
+        Reader.holds[Llm]("No heat.", zeros)((Joined.holds(Joined.one("heat", "energy")), Vector.empty))))
+      text
+    assert(asked(Set("heat", "work")).contains("tells that the heat is 0."))
+    assert(!asked(Set("heat", "work")).contains("the work is 0"))
+    assert(!asked(Set.empty).contains("is 0"))
+  }
+
   test("a change with a minus is said as the loss it is") {
     def told(name: String, v: String) = Told(Exam.Reading(name, Map.empty), Answers(Vector(Answer(
       Map("Value" -> Parse.term(v).fold(w => fail(w), identity)), Vector.empty, Vector.empty)), Vector.empty))
