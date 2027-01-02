@@ -163,7 +163,7 @@ object Exam:
         // one number of the question is not both the first and the last value, unless it does not change
         twice(r.known, told, question).foldLeft(pure[Reading, R](r))((acc, x) =>
           acc.flatMap(r => moment(r, x, question))) }.flatMap(highest(_, names.toSet, question))
-      .map(alone(_, names.toSet))
+      .map(alone(_, names.toSet)).flatMap(itself(_, question))
   /** whether the question tells in words that it is 0: "at rest", "stops". What those words say is a choice, and they
    * are to be the question's: "at a steady speed" was read as a speed of 0 */
   private def nothing[R[_]](x: String, question: String)(using In[Llm, R]): Boolean ! R =
@@ -182,6 +182,35 @@ object Exam:
         inWords("Which height does it ask for?", Vector(top, "the height it is at after some time, or at some speed",
           "the height something else lifts it to, or another one"), question).map(w => if !w.contains(top) then r
             else r.copy(known = r.known.updated(velocity, v.copy(value = okay.calc.Rational(BigInt(0)))))) }
+  /** WHAT IS ASKED FOR MAY BE IN NO LAW: `internal energy`, of which a book of mechanics does not speak, was taken for
+   * its `total_energy`. Where the question puts another word before the one they share, it is asked whether the two
+   * are one quantity */
+  private def itself[R[_]](r: Reading, question: String)(using In[Llm, R]): Reading ! R =
+    instead(r.target, question).fold(pure[Reading, R](r)) { spoken =>
+      val name = r.target.replace('_', ' ').stripPrefix("change in ")
+      val (same, another) = ("the same", "another")
+      val schema = "{\"type\":\"object\",\"properties\":{\"why\":{\"type\":\"string\"},\"which\":{\"enum\":" +
+        s"[\"$same\",\"$another\"]}},\"required\":[\"why\",\"which\"],\"additionalProperties\":false}"
+      val text = s"A question: $question\n\nIt speaks of the $spoken. Is that the same quantity as the $name?\n" +
+        s"- $same: two names of one quantity\n" +
+        s"- $another: one can change while the other does not, or one is only a part of the other\n" +
+        "Do not solve the question. Reply as {\"why\":\"…\",\"which\":\"…\"}: the reason in a few words, then " +
+        s"`$same` or `$another`."
+      Llm.complete[R](Reader.held(Reader.say(text, 200), "same", schema)).map(f =>
+        if scala.util.Try(Json.fromText(f.reply.content)("which").string).toOption.contains(another)
+        then r.copy(target = "none") else r) }
+  /** `internal energy` of a question, for `change_in_total_energy`: the word that names the kind is there with another
+   * word before it, and no word that tells the asked one from others of the kind is */
+  def instead(target: String, question: String): Option[String] =
+    val name = target.split('_').toVector
+    val kind = name.takeWhile(_ != "of").lastOption.getOrElse("")
+    val own = name.filterNot(w => w == kind || plainWords(w))
+    val words = question.toLowerCase.split("[^\\p{L}]+").toVector
+    if own.isEmpty || own.exists(words.contains) then None
+    else words.zip(words.drop(1)).collectFirst {
+      case (w, `kind`) if !plainWords(w) && !name.contains(w) => s"$w $kind" }
+  private val plainWords = ("the a an its his her their this that what which of in is are how much many no and or to " +
+    "by with for from at on as it own same some any all change initial final first second last new").split(' ').toSet
   /** a choice among `choices`, if the words it is made by are the question's */
   private def inWords[R[_]](asked: String, choices: Vector[String], question: String)(using
       In[Llm, R]): Option[String] ! R =

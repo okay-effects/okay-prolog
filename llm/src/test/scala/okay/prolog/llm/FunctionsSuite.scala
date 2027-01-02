@@ -504,6 +504,27 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(asked, 3)
   }
 
+  test("what is asked for and is in no law is not taken for another of its kind") {
+    val gas = "A gas gets no heat and does 60 J of work. What is the change in its internal energy?"
+    assertEquals(Exam.instead("change_in_total_energy", gas), Some("internal energy"))
+    // its own word is there, or it has none, or nothing stands before the kind
+    assertEquals(Exam.instead("change_in_kinetic_energy", "Kinetic, not internal energy?"), None)
+    assertEquals(Exam.instead("power", "What is the runner's mean power?"), None)
+    assertEquals(Exam.instead("total_energy", "How much energy is that?"), None)
+    assertEquals(Exam.instead("probability_of_passing", "What is the probability that it goes through?"), None)
+    var asked = 0
+    def target(question: String, which: String) = run(Llm.fake[Llm, Pure, Exam.Reading](t =>
+      if t.toString.contains("Is that the same quantity") then { asked += 1; s"{\"why\":\"\",\"which\":\"$which\"}" }
+      else "{\"known\":[{\"name\":\"work\",\"value\":\"60 J\"}],\"target\":\"change_in_total_energy\"}")(
+      Exam.read[Llm](Vector("work", "change_in_total_energy"), question))).target
+    assertEquals(target(gas, "another"), "none")
+    assertEquals(target(gas, "the same"), "change_in_total_energy")
+    // what cannot be read changes nothing
+    assertEquals((target(gas, "?"), asked), ("change_in_total_energy", 3))
+    assertEquals((target("60 J of work is done. What is the change in total energy?", "another"), asked),
+      ("change_in_total_energy", 3))
+  }
+
   test("the first of one state is it; where two are spoken of they stay two") {
     val names = Set("pressure", "volume", "first_pressure", "first_volume", "second_volume", "first_mass")
     val q = okay.calc.Quantity.parse("5").get
