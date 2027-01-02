@@ -66,5 +66,7 @@
 - [ ] P8b Facts and rules of two books joined, the holes of one filled by the other; bits propose the names.
 - [x] P12 Code asked as a book is: module `code`, the compiler's index, git and a model as handlers (concept §11).
 - [x] P12a Its door for agents: a tool of okay-mlx's gateway beside `code_check`, for the folders its owner allowed.
-- [ ] P12b `about` measured: how often the model is right of a definition it is shown.
+- [x] P12b `about` measured (2027-01-02, Qwen4 on :8090, one run, 15 definitions of 2 to 35 lines, 60 claims whose truth
+      was written down first by reading the code): 56 right. Of 30 false claims one `yes`, of 30 true ones one `no`, two
+      `unclear`. Both wrong ones misread the code in the reason they give. Long definitions and Java are not measured.
 - [x] P12c One client of symdex, `Symdex`: public, `Checkout` and okay-mlx's `code_check` ask by it (okay-mlx had a copy).
