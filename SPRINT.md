@@ -43,14 +43,18 @@
 - [x] P9f Release 0.1.0 anew (2027-01-02, tag v0.1.0, with okay-prolog-code), after all questions once more: physics 240 of
       250 (238 before), the 7 that differ from the sheet are right physics; the shelf's eight sets 118 of 125, no wrong one.
       Found by it: two masses of one question were read into one, the last; neither is taken for it now (`several`).
-- [x] P9f2 Installed 2027-01-02 (live: 28 of 30 right, 2 left to the model): the gateway's next build with this version, and the two books with `examples/books/more`
+- [x] P9f2 Installed 2027-01-02 (live: 28 of 30 right, 2 left to the model): the gateway's next build with this
+      version, and the two books with `examples/books/more`
       (electricity, physics; ready in `runs/shelf/ready`), copied before it is promoted.
 - [x] P9j The first look at the shelf took 15 s: a book's text was copied for each word read (physics 17 s in Scala
       Native, 6 ms now), and the gateway read each book twice (okay-mlx 715b6b4). Released anew; on :8090 with its next build.
-
-- [ ] P9i Read unsteadily: a gas that gets no heat (its zero is not confirmed), `half_life` is "5 half lives".
-- [ ] P9g Left: a thing thrown up has a velocity of 0 where it is highest, and the reading leaves it out (no answer);
-      a lift's power with both signs; conditions granted in one run and not in another.
+- [x] P9i Read unsteadily, mended 2027-01-02: what is thrown up is asked by itself whether its highest place is meant
+      (velocity 0 there), and where two names may be one a zero is told to be a number as any other. 24 of 24 on 8
+      questions, 7 unseen; the whole set: physics 240 of 250 as before, the shelf's eight sets 122 of 125 (118 before).
+- [ ] P9g Left: a change with both signs (a ball that falls: 490 J and -490 J; a lift's power); conditions granted in one
+      run and not in another (a horn's 443 Hz, heat of 21000 J).
+- [ ] P9k The asked name is taken wrong among near ones: "with what probability does it get through" is read as
+      `probability_of_finding`, not `probability_of_passing`, in some runs; the names are given with no word of what each is.
 - [ ] P9h The book chosen without a model, by the terms of its index and the units of the question (book-matrix): the
       books needed are among the first 3 of 6 in 101 questions of 102, the first one in 77. For a long shelf.
       The quantities so chosen: all needed in 169 of 234, in 27 names of 64, which is too few to go by.
