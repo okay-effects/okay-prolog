@@ -6,6 +6,7 @@ Work from `SPRINT.md`.
 
 - `core`: the language, the engine (`Solve`), the bits (`Meanings`), the compiler (`Compile`). No device, no network.
 - `llm`: a model over okay-llm as the handler of `Read`, `llm` and `choose`.
+- `code`: a checkout asked as a book is: symdex's index, git and a model as handlers (§11).
 - `qwen`: the finite logic as weights (`Block`), the package, the predicates as functions, the command line (`Main`).
 - The laws of concept.md §7 are tests. A new effect or kind of solver comes with the law it keeps.
 - Scala 3, `-Werror`, lines at most 120 characters, English in code and docs, scripts are scala-cli. No attribution

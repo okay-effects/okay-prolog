@@ -4,3 +4,4 @@ target/
 .bloop/
 runs/
 .scala-build/
+.symdex/

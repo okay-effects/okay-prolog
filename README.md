@@ -9,6 +9,14 @@ sbt "qwen/run ask runs/ships/qwen4 'What is the mass of 3 cubic metres of oak?'"
 sbt "qwen/run goal runs/ships/qwen4 'carries(X, sailor)'"  # with no model
 ```
 
+Code is asked as a book is. The facts come from the compiler's index
+([symdex](https://github.com/okay-effects/symdex), the project compiled with SemanticDB), from git and from a model:
+
+```
+sbt 'codeJVM/run goal /path/to/project "tests_for(\"Orders.total\", T)"'   # with no model
+sbt 'codeJVM/run ask /path/to/project "What breaks if I change Orders.total?"'
+```
+
 The design, what is built and what is not: [specs/concept.md](specs/concept.md).
 
 ## Build

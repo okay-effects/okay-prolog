@@ -546,3 +546,41 @@ WHAT A QUESTION SAYS AND A BOOK DOES NOT, four small rules of the language (2027
 `examples/books/more` holds what a book's text says and its reading left out, by hand, with the book's words. A fresh
 set of 15 (`questions-5.tsv`) before the last two rules: 13 right, 1 wrong (the 0 W), 1 unanswered. The 250 questions
 of physics: none wrong in substance, 3 with a second value, 2 unanswered; the last two rules are made by these.
+
+## 11. Code, asked as a book is (*built*, `code`)
+
+A checkout is a program whose facts nobody wrote down here: the compiler did. They are not copied into the program.
+`calls(A, B)` is an operation, and whoever has the compiler's index answers it, one goal at a time (§2, *facts on
+demand*).
+
+| predicates | who answers | trust |
+|---|---|---|
+| `defined(S)`, `kind(S, K)`, `named(S, N)`, `defined_in(S, File)`, `in_module(S, M)`, `test(S)` | the index | exact |
+| `calls(A, B)`, `calls_at(A, B, File, Line)`, `ref_at(S, File, Line)`, `extends`, `overrides`, `given_for` | the index, with file and line | exact |
+| `callers`, `implementers`, `affects`, `tests_for`, `reaches(Module, M)`: closures | the index, by Datalog (okay-datalog in symdex); the first argument must be known | exact |
+| `changed(File)` | git: what differs from the last commit | exact |
+| `about(S, "what it does")` | a model that is shown the source of `S` | `said` |
+| `touched`, `tested`, `untested`, `rerun`, `unused` | clauses, in `Code.prelude` | by what they ask |
+
+- **A name in a symbol's place**: `tests_for("Solve.ask", T)`. Several definitions so called are all meant. A name, file,
+  kind or module that is not there is refused (`Unknown`), not denied: "no" would be a false answer to a slip of a
+  pen.
+- **What the index has not seen is not a no.** A source file it does not cover, or one edited since it was compiled,
+  leaves each of its answers open, so `not calls(_, S)` is not believed. Then the same is asked once more with that taken
+  on trust, and what only so comes out carries the assumption `index: …`, which names the files. A fact found in an
+  index that is behind the files carries `stale: …`.
+- **Closures are the index's**, not clauses over `calls`: a call graph has cycles, and the engine has no tabling.
+- **Against symdex's own `query`**: that is Datalog over the index alone. Here the index, git, a model and a memory meet
+  in one rule, a model's word stays marked as its word, and what was not looked at is told from what is not there.
+  For a question of the index alone `query` is enough.
+- **A question in words** (`Question`): the model chooses one of the goals offered and copies the name; the index finds
+  the name, the program answers. What is said to the person is the program's.
+
+Measured (2027-01-02, this repository, by its author's own questions): of 20 questions in English and Russian, goals
+written down before the runs, Qwen4 named 19; the other was refused, not misread. 3 to 6 s a question with the start of
+the index. `unused` names also the fields of a case class that are read only by a pattern: to the index that is no call.
+
+Not here: running tests. A program that starts others needs its owner's word (okay-mlx's `code_check` has it).
+
+Laws (tests): a name that is not there is never a `No`; with a gap in the index nothing that rests on a negation is
+`Proved`, and nothing is `No`; what a model says of code is never `Proved`.
