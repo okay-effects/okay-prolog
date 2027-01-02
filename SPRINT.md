@@ -52,8 +52,11 @@
       (velocity 0 there), and where two names may be one a zero is told to be a number as any other. 24 of 24 on 8
       questions, 7 unseen; the whole set: physics 240 of 250 as before, the shelf's eight sets 122 of 125 (118 before).
 - [ ] P9g Left: a change with both signs (a ball that falls: 490 J and -490 J; a lift's power); conditions granted in one
-      run and not in another (a horn's 443 Hz, heat of 21000 J); the energy of a level
-      (an electron in a box, one held as by a spring) has no answer.
+      run and not in another (a horn's 443 Hz, heat of 21000 J; light over 3000 km, 0.01 s or not told, as the
+      model grants or refuses that it "falls freely").
+- [x] P9n The energy of a level (an electron in a box, one held as by a spring): the number was told as an orbit's
+      (2027-01-02). If nothing is found, a told quantity too is chosen again among those near it. The whole set: physics
+      242 of 250, the shelf 123 of 125, waves 9 of 9.
 - [x] P9m A law is not refused for the question's being answered without it, and a condition of one question is asked
       once (2027-01-02). The whole set: physics 241 of 250, the shelf 123 of 125, waves 9 of 9; no right answer lost.
 - [x] P9l "After five half lives" put under `half_life` itself is the time, if that is the one other thing so measured
