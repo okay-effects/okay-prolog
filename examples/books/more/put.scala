@@ -4,8 +4,8 @@ import java.nio.file.*
  * `% instead of: name/places` in the additions takes the laws of that name and number of places out of the program */
 @main def put(book: String, more: String, out: String) =
   val added = Files.readString(Path.of(more))
-  val instead = "(?m)^% instead of: ([a-z0-9_]+)/([0-9]+)$".r.findAllMatchIn(added).map(m => m.group(1) -> m.group(2).toInt)
-    .toVector
+  val instead = "(?m)^% instead of: ([a-z0-9_]+)/([0-9]+)$".r.findAllMatchIn(added)
+    .map(m => m.group(1) -> m.group(2).toInt).toVector
   def of(line: String, name: String, places: Int) = line.startsWith(s":- solver($name(") &&
     line.drop(s":- solver($name(".length).takeWhile(_ != ')').count(_ == ':') == places
   val (gone, kept) = Files.readString(Path.of(book)).linesIterator.toVector
