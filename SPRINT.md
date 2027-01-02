@@ -43,8 +43,11 @@
 - [x] P9f Release 0.1.0 anew (2027-01-02, tag v0.1.0, with okay-prolog-code), after all questions once more: physics 240 of
       250 (238 before), the 7 that differ from the sheet are right physics; the shelf's eight sets 118 of 125, no wrong one.
       Found by it: two masses of one question were read into one, the last; neither is taken for it now (`several`).
-- [ ] P9f2 Install: the gateway's next build with this version, and the two books with `examples/books/more`
+- [x] P9f2 Installed 2027-01-02 (live: 28 of 30 right, 2 left to the model): the gateway's next build with this version, and the two books with `examples/books/more`
       (electricity, physics; ready in `runs/shelf/ready`), copied before it is promoted.
+- [x] P9j The first look at the shelf took 15 s: a book's text was copied for each word read (physics 17 s in Scala
+      Native, 6 ms now), and the gateway read each book twice (okay-mlx 715b6b4). Released anew; on :8090 with its next build.
+
 - [ ] P9i Read unsteadily: a gas that gets no heat (its zero is not confirmed), `half_life` is "5 half lives".
 - [ ] P9g Left: a thing thrown up has a velocity of 0 where it is highest, and the reading leaves it out (no answer);
       a lift's power with both signs; conditions granted in one run and not in another.

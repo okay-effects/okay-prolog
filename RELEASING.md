@@ -4,7 +4,9 @@ Releases are a Maven repository on GitHub Pages: the `gh-pages` branch, its `mav
 https://okay-effects.github.io/okay-prolog/maven. While nobody but us uses it, a change is REPUBLISHED under the
 current number (0.1.0), the tag moved; a new number only when someone else depends on it.
 
-1. Everything green with no local copies: `sbt -Dsbt.ivy.home=$(mktemp -d) clean test`.
+1. Everything green with no local copies, the modules released (`qwen` wants okay-inlay, which is on no repository):
+   `I=$(mktemp -d)/; sbt -mem 4096 -Divy.home=$I -Dsbt.ivy.home=$I clean coreJVM/test coreNative/test llmJVM/test …`.
+   After a `clean` only: sbt keeps the libraries it chose before. 1 GB is too little for the native builds.
 2. `ThisBuild / version` without `-SNAPSHOT`; committed, tagged (`git tag -f v0.1.0`).
 3. `rm -rf target/pages-maven && sbt publish` (both platforms).
 4. Onto `gh-pages`, under `maven/`:
