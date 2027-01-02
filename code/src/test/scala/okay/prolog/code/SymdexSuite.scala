@@ -1,6 +1,7 @@
 package okay.prolog.code
 
-import java.nio.file.Files
+import okay.scala3.*
+import java.nio.file.{Files, Path}
 
 /** the door, by a program that says what symdex would */
 class SymdexSuite extends munit.FunSuite:
@@ -33,4 +34,15 @@ class SymdexSuite extends munit.FunSuite:
     val status = "index of x\\n2 sources edited since they were compiled:\\n  a/A.scala\\n  b/B.scala\\nthe rest"
     assertEquals(asked(text(2, status))(_.edited), Right(Vector("a/A.scala", "b/B.scala")))
     assertEquals(asked(text(2, "index of x"))(_.edited), Right(Vector.empty))
+  }
+
+  test("the text of a definition is given; of one whose file was edited since, it is not found out") {
+    def shown(said: String) =
+      val c = Checkout(Path.of("."), _ => Symdex.of(speaks(Vector(hello), Vector.empty, Vector(text(2, said)))))
+      try run(c.on[Code, Pure, Either[String, String]](perform[Code](Code.Text("A.f")).into[Code])) finally c.close()
+    val head = "A.f  a/A.scala:3:7  (1 lines)"
+    val line = "    3    def f = \\\"  EDITED SINCE IT WAS COMPILED\\\""
+    assert(shown(s"$head\\n$line").exists(_.contains("def f")), "its own words are no mark of symdex's")
+    assertEquals(shown(s"$head\\n  EDITED SINCE IT WAS COMPILED: these lines\\n$line"),
+      Left("the file of A.f was edited since it was compiled"))
   }

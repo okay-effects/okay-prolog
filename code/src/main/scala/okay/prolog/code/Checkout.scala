@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
 import scala.collection.mutable
 
 /** A CHECKOUT ON THIS MACHINE: git, and symdex over its MCP door, one process for as long as this is open */
-final class Checkout(root: Path) extends AutoCloseable:
+final class Checkout(root: Path, symdex: Path => Either[String, Symdex] = Symdex.at) extends AutoCloseable:
   import Checkout.*
 
   /** the handler of `Code`. One program sees one state of the files: what was asked is not asked again */
@@ -23,7 +23,10 @@ final class Checkout(root: Path) extends AutoCloseable:
       case Code.Changed => changed
       case Code.Text(symbol) => opened.flatMap(_.tool("source",
           Json.obj("query" -> Json.Str(symbol), "maxLines" -> Json.num(200))))
-        .filterOrElse(!_.contains("nothing named"), s"nothing named '$symbol' in the index")))
+        .filterOrElse(!_.contains("nothing named"), s"nothing named '$symbol' in the index")
+        // lines of another definition perhaps: a model shown them would judge what it was not asked of
+        .filterOrElse(!_.linesIterator.exists(_.startsWith("  EDITED SINCE IT WAS COMPILED")),
+          s"the file of $symbol was edited since it was compiled")))
 
   private val untracked = Vector("ls-files", "--others", "--exclude-standard", "-z")
   private def tracked = for a <- git("ls-files", "-z"); b <- git(untracked*) yield
@@ -41,7 +44,7 @@ final class Checkout(root: Path) extends AutoCloseable:
     catch case e: java.io.IOException => Left(s"git could not be started: ${e.getMessage}")
 
   private var used = false
-  private lazy val opened = { used = true; Symdex.at(root) }
+  private lazy val opened = { used = true; symdex(root) }
   override def close(): Unit = if used then opened.foreach(_.close())
 
 object Checkout:
