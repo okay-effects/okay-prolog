@@ -88,6 +88,7 @@ final class Joined(val rules: Rules):
         case None => old.find(o => (o.narrow || f.narrow) && Joined.near(o.value, f.value, "0.01")) match
           case Some(o) => if o.narrow && !f.narrow then instead(o) else have
           case None => more(have, at, f, old)
+    def below(name: String, q: Quantity) = q.value.signum < 0 && Joined.positive(name)
     def trust(f: Found) = (f.taken.size, if f.narrow then 0 else 1, f.when.size)
     def more(have: Have, at: (String, Dim), f: Found, old: Vector[Found]): Have =
       if old.size >= 4 then { whole = false; have }
@@ -130,7 +131,7 @@ final class Joined(val rules: Rules):
           when = asked ++ moments.get(l.name).map(_._1) ++ later(l.places(i)._1)
           // nor is a quantity found again from what was found by it
           if !by.exists(_.at.contains(l.places(i)))
-          if !mixed(by, l) && !(q.value.signum < 0 && Joined.positive(l.places(i)._1))
+          if !mixed(by, l) && !below(l.places(i)._1, q)
           // refused in one of its parts, a condition is refused
           if !when.exists(denied)
         yield l.places(i) -> Found(q,
@@ -160,7 +161,9 @@ final class Joined(val rules: Rules):
     def round(have: Have): Have =
       val renamed = names.flatMap(s => Vector((s.a, s.b), (s.b, s.a)).flatMap((x, y) =>
         have.toVector.filter((q, _) => q._1 == x && spoken((y, q._2))).flatMap { case ((_, d), fs) =>
-          fs.filter(f => sound(f.taken + Set(x, y))).flatMap(f => together(f.at.toVector :+ ((y, d) -> f.value))
+          // a displacement down is no height, whatever the two are taken for
+          fs.filter(f => sound(f.taken + Set(x, y)) && !below(y, f.value))
+            .flatMap(f => together(f.at.toVector :+ ((y, d) -> f.value))
             .map(at => (y, d) -> f.copy(at = at, taken = f.taken + Set(x, y),
             steps = f.steps :+ s"$y is taken to be $x", sources = (f.sources ++ s.from).distinct,
             when = (f.when ++ s.when).distinct))) }))

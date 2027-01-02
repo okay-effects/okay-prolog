@@ -669,3 +669,12 @@ class JoinSuite extends munit.FunSuite:
     assertEquals((values(of(4)), of(4).open), (Set("1[J]"), Vector.empty))
     assertEquals(of(3).verdict, Verdict.Unknown)
   }
+
+  test("what is less than nothing is no height, found by a law or under another name") {
+    val r = rules(""":- solver(w(work:"J", force:"N", displacement:"m"),
+      formula("work = force * displacement")) @ proved("Work is force by displacement", "A").
+      :- same(displacement, height) @ said("up").""")
+    def found(force: Int) = values(ask(r, s"find(height, [work = 20[J], force = $force[N]], V)"))
+    assertEquals(found(10), Set("2[m]"))
+    assertEquals(found(-10), Set.empty[String])
+  }
