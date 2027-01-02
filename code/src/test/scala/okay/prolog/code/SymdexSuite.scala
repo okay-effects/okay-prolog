@@ -30,10 +30,13 @@ class SymdexSuite extends munit.FunSuite:
     assert(Symdex.of(speaks()).isLeft)
   }
 
-  test("the edited sources out of the status") {
-    val status = "index of x\\n2 sources edited since they were compiled:\\n  a/A.scala\\n  b/B.scala\\nthe rest"
-    assertEquals(asked(text(2, status))(_.edited), Right(Vector("a/A.scala", "b/B.scala")))
-    assertEquals(asked(text(2, "index of x"))(_.edited), Right(Vector.empty))
+  test("the edited sources are all named, and not the first ten as in the status") {
+    val files = Vector.tabulate(12)(i => s"a/A$i.scala")
+    val quoted = files.map(f => s"""\\"$f\\"""").mkString(",")
+    val said = text(2, s"""{\\"edited\\":[$quoted],\\"unseen\\":[],\\"answers\\":[]}""")
+    assertEquals(asked(said)(_.edited), Right(files))
+    assertEquals(asked(text(2, """{\"answers\":[]}"""))(_.edited), Right(Vector.empty))
+    assert(asked(text(2, """{\"error\":\"nothing is indexed here\"}"""))(_.edited).isLeft)
   }
 
   test("the text of a definition is given; of one whose file was edited since, it is not found out") {

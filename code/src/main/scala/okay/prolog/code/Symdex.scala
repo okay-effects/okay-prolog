@@ -20,18 +20,23 @@ final class Symdex private (p: Process) extends AutoCloseable:
 
   /** the answers to a goal of Datalog over the index, each its names and values */
   def query(goal: String, rules: String = ""): Either[String, Vector[Map[String, String]]] = for
+    json <- asked(goal, rules)
+    found <- json.field("answers").map(_.list.toVector).toRight(s"symdex: no answers in ${json.render.take(200)}")
+    _ <- Either.cond(found.size < Symdex.Limit, (), s"$goal has more than ${Symdex.Limit} answers: ask a narrower one")
+  yield found.map { case Json.Obj(fs) => fs.collect { case (n, Json.Str(v)) => n -> v }.toMap; case _ => Map.empty }
+
+  /** the sources edited since they were compiled, all of them: of these the index speaks as they were. An answer with
+   * nothing in it names them; `status`, written for a reader, names the first ten */
+  def edited: Either[String, Vector[String]] =
+    asked("none(M)", "none(M) :- in_module(S, M), not in_module(S, M).")
+      .map(_.field("edited").toVector.flatMap(_.list).collect { case Json.Str(f) => f })
+
+  private def asked(goal: String, rules: String): Either[String, Json] = for
     text <- tool("query", Json.obj("goal" -> Json.Str(goal), "rules" -> Json.Str(rules),
       "limit" -> Json.num(Symdex.Limit), "format" -> Json.Str("json")))
     json <- scala.util.Try(Json.fromText(text)).toEither.left.map(_ => s"symdex: ${text.take(200)}")
     _ <- json.field("error").toLeft(()).left.map { case Json.Str(s) => s; case e => e.render }
-    found <- json.field("answers").map(_.list.toVector).toRight(s"symdex: no answers in ${text.take(200)}")
-    _ <- Either.cond(found.size < Symdex.Limit, (), s"$goal has more than ${Symdex.Limit} answers: ask a narrower one")
-  yield found.map { case Json.Obj(fs) => fs.collect { case (n, Json.Str(v)) => n -> v }.toMap; case _ => Map.empty }
-
-  /** the sources edited since they were compiled: of these the index speaks as they were */
-  def edited: Either[String, Vector[String]] = tool("status", Json.obj()).map(
-    _.linesIterator.dropWhile(!_.contains("edited since they were compiled")).drop(1)
-      .takeWhile(_.startsWith("  ")).map(_.trim).toVector)
+  yield json
 
   /** what a tool of symdex writes */
   def tool(name: String, args: Json): Either[String, String] =
