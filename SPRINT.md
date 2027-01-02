@@ -40,7 +40,7 @@
       warms, taken for the change of internal energy; `3 half lives`; resistors in parallel; "h/λ = mc" said yes to
       of an electron (said aside now where a fuller way is found); tasks on which the orchestrator is right only with
       a book (ten harder ones: 8 and 8 right, half the tokens with the books).
-- [x] P9f Release 0.1.0 anew (2027-01-02, d6be060, with okay-prolog-code), after all questions once more: physics 240 of
+- [x] P9f Release 0.1.0 anew (2027-01-02, tag v0.1.0, with okay-prolog-code), after all questions once more: physics 240 of
       250 (238 before), the 7 that differ from the sheet are right physics; the shelf's eight sets 118 of 125, no wrong one.
       Found by it: two masses of one question were read into one, the last; neither is taken for it now (`several`).
 - [ ] P9f2 Install: the gateway's next build with this version, and the two books with `examples/books/more`
