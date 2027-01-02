@@ -334,7 +334,7 @@ class FunctionsSuite extends munit.FunSuite:
       (t.values, asked.find(_.contains("Which of these")))
     val (right, text) = told("energy_of_wave", "energy of body")
     assertEquals(right, Vector("9 J"))
-    assert(text.get.contains("- energy of body (it goes with: mass, speed)"), text.get)
+    assert(text.get.contains("- energy of body (goes with: mass, speed)"), text.get)
     assertEquals(told("energy_of_wave", "none of them")._1, Vector.empty[String])
     assertEquals(told("energy_of_body", "energy of wave"), (Vector("9 J"), None))
   }

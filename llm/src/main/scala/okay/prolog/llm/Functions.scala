@@ -285,7 +285,7 @@ object Functions:
         (some.map(said) :+ none).map(Json.Str(_).render).mkString(",") +
         "]}},\"required\":[\"which\"],\"additionalProperties\":false}"
       val text = s"A question: $question\n\nWhich of these does it ask for?\n" + some.map(n =>
-          s"- ${said(n)}${if by(n).isEmpty then "" else by(n).mkString(" (it goes with: ", "; or ", ")")}").mkString("\n") +
+          s"- ${said(n)}${if by(n).isEmpty then "" else by(n).mkString(" (goes with: ", "; or ", ")")}").mkString("\n") +
         s"\n- $none\nDo not solve the question. Reply as {\"which\":\"…\"}, the name alone."
       Llm.complete[R](Reader.held(Reader.say(text, 100), "near", schema)).map(f =>
         scala.util.Try(Json.fromText(f.reply.content)("which").string).toOption
