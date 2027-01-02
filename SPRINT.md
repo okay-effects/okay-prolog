@@ -53,7 +53,8 @@
       questions, 7 unseen; the whole set: physics 240 of 250 as before, the shelf's eight sets 122 of 125 (118 before).
 - [ ] P9g Left: a change with both signs (a ball that falls: 490 J and -490 J; a lift's power); conditions granted in one
       run and not in another (a horn's 443 Hz, heat of 21000 J; light over 3000 km, 0.01 s or not told, as the
-      model grants or refuses that it "falls freely").
+      model grants or refuses that it "falls freely"; 960 counts after five half lives had no answer once on
+      the gateway and 30 Hz in 12 runs of 12 after it, its law called "not needed" in every reason).
 - [ ] P9p The check of P9o goes by the words of the question and the English names, so it does not see a question in
       Russian or Ukrainian.
 - [ ] P9q The sheet of the 250 is older than the book: 7 answers of exam22 that do not agree with it are right physics
