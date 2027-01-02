@@ -240,6 +240,19 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(Exam.counted("3 apples", Vector("time", "half_life")), None)
   }
 
+  test("so many of a quantity, told under its own name, are the one other thing so measured") {
+    val s = okay.calc.Quantity.parse("1 s").get.dim
+    def read(names: Vector[(String, okay.calc.Dim)], target: String) = run(Llm.fake[Llm, Pure, Exam.Reading](_ =>
+      s"{\"known\":[{\"name\":\"half_life\",\"value\":\"5 half lives\"}],\"target\":\"$target\"}")(
+      Exam.read[Llm](names.map(_._1), "How many after five half lives?", Exam.fitting(names))))
+    val names = Vector("half_life" -> s, "time" -> s, "number" -> okay.calc.Dim.none)
+    val r = read(names, "number")
+    assertEquals((r.counts.map((n, c) => n -> c._2), r.unread), (Map("time" -> "half_life"), Vector.empty))
+    // the time is asked for, or there are two it may be: it stays unread
+    assertEquals(read(names, "time").counts.size, 0)
+    assertEquals(read(names :+ ("age" -> s), "number").unread, Vector("half_life is '5 half lives'"))
+  }
+
   test("where a book says when two names are one quantity, nothing looser is asked") {
     def same(more: String) = Joined.ready(Rules.parse(s""":- solver(force(force:"N", mass:"kg", acceleration:"m/s^2"),
       formula("force = mass * acceleration")) @ proved("Newton").

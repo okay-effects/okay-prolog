@@ -135,8 +135,16 @@ object Exam:
         .map(k => k("name").string -> k("value").string)
       val (known, unread) = told.partitionMap((n, v) =>
         value(v).flatMap(fits(n, _)).map(n -> _).toLeft(n -> v))
+      // "after five half lives" put under `half_life`: that many of it is the one other thing so measured, the time
+      def measure(n: String) = fits(n, Quantity(okay.calc.Rational(BigInt(0)), okay.calc.Dim.none)).map(_.dim)
+        .filterNot(_.isNone)
+      def other(n: String) = names.filter(m => m != n && m != target && !told.exists(_._1 == m) &&
+        measure(n).nonEmpty && measure(m) == measure(n)) match
+          case Vector(one) => Some(one)
+          case _ => None
       val (counts, lost) = unread.partitionMap((n, v) =>
-        counted(v, names.filterNot(_ == n)).map(n -> _).toLeft(s"$n is '$v'"))
+        counted(v, names.filterNot(_ == n)).map(n -> _)
+          .orElse(counted(v, Vector(n)).flatMap(c => other(n).map(_ -> c))).toLeft(s"$n is '$v'"))
       // the last of two different values was taken: 2000 kg of two bodies that attract each other, and their weight
       val several = known.groupMap(_._1)(_._2).filter((_, qs) => qs.exists(!Joined.near(qs.head, _)))
       (Reading(target, known.toMap -- several.keys, lost, counts.toMap, several.toVector.sortBy(_._1).map((n, qs) =>
