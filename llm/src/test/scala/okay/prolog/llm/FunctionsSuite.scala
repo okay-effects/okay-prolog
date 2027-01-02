@@ -369,6 +369,27 @@ class FunctionsSuite extends munit.FunSuite:
     assertEquals(told("energy_of_body", "energy of wave"), (Vector("9 J"), None))
   }
 
+  test("nothing found: what is told is chosen again too, among those near it that the asked one's laws speak of") {
+    val r = Joined.ready(Rules.parse(""":- solver(a(energy_of_level:"J", level_number:"1", width:"m"),
+      formula("energy_of_level = level_number * width * 1[N]")) @ proved("A").
+      :- solver(b(radius:"m", orbit_number:"1", step:"m"), formula("radius = orbit_number * step")) @ proved("B").""")
+      .fold(w => fail(w), identity))
+    def told(which: String) =
+      var asked = Vector.empty[String]
+      val t = run(Llm.fake[Llm, Pure, Option[Told]] { q =>
+        asked :+= q
+        if q.startsWith("Read the question") then "{\"known\":[{\"name\":\"orbit_number\",\"value\":\"3\"}," +
+          "{\"name\":\"width\",\"value\":\"2 m\"}],\"target\":\"energy_of_level\"}"
+        else if q.contains("Which of these") then s"{\"which\":\"$which\"}"
+        else "{\"why\":\"\",\"answer\":\"yes\"}" }(Functions.byLaws[Llm](Program(r), "Level 3, 2 m wide: energy?"))).get
+      (t.values, asked.filter(_.contains("Which of these")))
+    val (values, texts) = told("level number")
+    assertEquals(values, Vector("6 J"))
+    assertEquals(texts.size, 1)
+    assert(texts.head.contains("tell to be 3?") && texts.head.contains("- level number (goes with: "), texts.head)
+    assertEquals(told("none of them")._1, Vector.empty[String])
+  }
+
   test("a change with a minus is said as the loss it is") {
     def told(name: String, v: String) = Told(Exam.Reading(name, Map.empty), Answers(Vector(Answer(
       Map("Value" -> Parse.term(v).fold(w => fail(w), identity)), Vector.empty, Vector.empty)), Vector.empty))

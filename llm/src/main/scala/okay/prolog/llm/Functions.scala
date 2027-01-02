@@ -265,32 +265,43 @@ object Functions:
     else Exam.read[R](names, question, Exam.fitting(program.rules.joined.quantities)).flatMap(r =>
       if r.target == "none" then pure(None)
       else found[R](program, question, r).flatMap(t => if t.values.nonEmpty then pure(Some(t)) else
-        near[R](program.rules, question, r).flatMap {
-          case None => pure(Some(t))
-          case Some(x) => found[R](program, question, r.copy(target = x, known = r.known - x)).map(u =>
-            Some(if u.values.isEmpty then t else u)) }))
+        near[R](program.rules, question, r).flatMap(again =>
+          if again == r then pure(Some(t)) else found[R](program, question, again).map(u =>
+            Some(if u.values.isEmpty then t else u)))))
 
-  /** THE ASKED ONE TAKEN FOR ONE NEAR IT, `probability_of_finding` for `probability_of_passing`: if nothing is found,
-   * it is chosen again among those of one head and one measure, each told with what it is found from */
-  private def near[R[_]](rules: Rules, question: String, r: Exam.Reading)(using In[Llm, R]): Option[String] ! R =
+  /** ONE TAKEN FOR ANOTHER NEAR IT, `probability_of_finding` asked for `probability_of_passing`, `orbit_number` told
+   * for `level_number`: where nothing is found, it is chosen again among those of one measure and one word, the asked
+   * one by the first, a told one by the last and only of those that laws of the asked one speak of */
+  private def near[R[_]](rules: Rules, question: String, r: Exam.Reading)(using In[Llm, R]): Exam.Reading ! R =
     val dims = rules.joined.quantities.toMap
-    def head(n: String) = Option(n.indexOf("_of_")).filter(_ > 0).map(n.take)
-    val some = Exam.names(rules).filter(n => head(n).nonEmpty && head(n) == head(r.target) &&
-      dims.get(n) == dims.get(r.target))
-    if some.size < 2 then pure(None) else
+    val names = Exam.names(rules)
+    val laws = rules.solvers.toVector.sortBy(_._1.toString).map(_._2.solver.places.map(_._1))
+    def alike(x: String, by: String => Option[String]) =
+      names.filter(n => by(n).nonEmpty && by(n) == by(x) && dims.get(n) == dims.get(x))
+    def first(n: String) = Option(n.indexOf("_of_")).filter(_ > 0).map(n.take)
+    def last(n: String) = Option(n.lastIndexOf('_')).filter(_ > 0).map(n.drop)
+    def asked(x: String, which: String, some: Vector[String]): String ! R = if some.size < 2 then pure(x) else
       def said(n: String) = n.replace('_', ' ')
-      def by(n: String) = rules.solvers.toVector.sortBy(_._1.toString).map(_._2.solver.places.map(_._1))
-        .filter(_.contains(n)).map(_.filter(_ != n).map(said).mkString(", ")).distinct.take(3)
+      def by(n: String) =
+        laws.filter(_.contains(n)).map(_.filter(_ != n).map(said).mkString(", ")).distinct.take(3)
       val none = "none of them"
       val schema = "{\"type\":\"object\",\"properties\":{\"which\":{\"enum\":[" +
         (some.map(said) :+ none).map(Json.Str(_).render).mkString(",") +
         "]}},\"required\":[\"which\"],\"additionalProperties\":false}"
-      val text = s"A question: $question\n\nWhich of these does it ask for?\n" + some.map(n =>
+      val text = s"A question: $question\n\n$which\n" + some.map(n =>
           s"- ${said(n)}${if by(n).isEmpty then "" else by(n).mkString(" (goes with: ", "; ", ")")}").mkString("\n") +
         s"\n- $none\nDo not solve the question. Reply as {\"which\":\"…\"}, the name alone."
       Llm.complete[R](Reader.held(Reader.say(text, 100), "near", schema)).map(f =>
         scala.util.Try(Json.fromText(f.reply.content)("which").string).toOption
-          .flatMap(w => some.find(said(_) == w)).filter(_ != r.target))
+          .flatMap(w => some.find(said(_) == w)).getOrElse(x))
+    asked(r.target, "Which of these does it ask for?", alike(r.target, first)).flatMap { target =>
+      val spoken = laws.filter(_.contains(target)).flatten.toSet
+      r.known.toVector.sortBy(_._1).filterNot((x, _) => x == target || spoken(x))
+        .foldLeft(pure[Exam.Reading, R](r.copy(target = target, known = r.known - target))) { case (acc, (x, q)) =>
+          acc.flatMap { now =>
+            val others = alike(x, last).filter(y => y != x && y != target && spoken(y) && !now.known.contains(y))
+            asked(x, s"Which of these does it tell to be ${shown(q)}?", if others.isEmpty then others else x +: others)
+              .map(y => now.copy(known = (now.known - x).updated(y, q))) } } }
 
   /** WHAT IS TOLD IN THE MEASURE OF ANOTHER QUANTITY, "after 3 half lives", is that many of it. If the other is not
    * told, two different values are put for it: what comes out the same of both does not depend on it, and is the
