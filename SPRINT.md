@@ -54,9 +54,14 @@
 - [ ] P9g Left: a change with both signs (a ball that falls: 490 J and -490 J; a lift's power); conditions granted in one
       run and not in another (a horn's 443 Hz, heat of 21000 J; light over 3000 km, 0.01 s or not told, as the
       model grants or refuses that it "falls freely").
-- [ ] P9o A book asked alone of what is not in it: `+physics` of a gas that gets no heat and does 60 J of work takes
-      its internal energy for `change_in_total_energy` and said 60 J once of three times (truth: -60 J), else it rightly
-      told nothing. With `+books` the book of heat is chosen and all is right.
+- [ ] P9p The check of P9o goes by the words of the question and the English names, so it does not see a question in
+      Russian or Ukrainian.
+- [ ] P9q The sheet of the 250 is older than the book: 7 answers of exam22 that do not agree with it are right physics
+      (a size for a signed change, "none" for what the book now has). Mend the sheet, not the program.
+- [x] P9o A book asked alone of what is not in it: `+physics` took a gas's internal energy for its
+      `change_in_total_energy` and said 60 J (truth: -60 J) in 5 runs of 6 (2027-01-02). Where the question has another
+      word before the kind than the name has, it is asked whether the two are one quantity: 24 of 24. The whole set:
+      physics 243 of 250, the shelf 123 of 125, waves 9 of 9.
 - [x] P9n The energy of a level (an electron in a box, one held as by a spring): the number was told as an orbit's
       (2027-01-02). If nothing is found, a told quantity too is chosen again among those near it. The whole set: physics
       242 of 250, the shelf 123 of 125, waves 9 of 9.
