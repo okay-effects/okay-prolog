@@ -52,9 +52,11 @@
       (velocity 0 there), and where two names may be one a zero is told to be a number as any other. 24 of 24 on 8
       questions, 7 unseen; the whole set: physics 240 of 250 as before, the shelf's eight sets 122 of 125 (118 before).
 - [ ] P9g Left: a change with both signs (a ball that falls: 490 J and -490 J; a lift's power); conditions granted in one
-      run and not in another (a horn's 443 Hz, heat of 21000 J).
-- [ ] P9k The asked name is taken wrong among near ones: "with what probability does it get through" is read as
-      `probability_of_finding`, not `probability_of_passing`, in some runs; the names are given with no word of what each is.
+      run and not in another (a horn's 443 Hz, heat of 21000 J); "after five half lives" read under `half_life` itself.
+- [x] P9k The asked name taken for one near it, `probability_of_finding` for `probability_of_passing` (2027-01-02): if
+      nothing is found, it is chosen again among those near, each told with what it goes with. 8 of 8 on readings spoiled
+      on purpose. And less than nothing is no height under another name (7.2 m and -7.2 m). The whole set: physics 240 of
+      250, the shelf 122 of 125, waves 9 of 9.
 - [ ] P9h The book chosen without a model, by the terms of its index and the units of the question (book-matrix): the
       books needed are among the first 3 of 6 in 101 questions of 102, the first one in 77. For a long shelf.
       The quantities so chosen: all needed in 169 of 234, in 27 names of 64, which is too few to go by.
