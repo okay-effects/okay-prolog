@@ -231,7 +231,9 @@ object Reader:
       val text = s"A question: $question\n\n" + (if what.startsWith(Joined.ofLaw) then
           s"May it be taken in this question that: $what?\nThink of everything that acts there, a machine or a " +
           "person too. What the question leaves unsaid may be taken in the law's favour; what it says may not be put " +
-          "aside." + (if what.contains(Joined.onlyIf) then
+          // "only halving is needed, and not the decay constant" was a no to the law of decay
+          "aside. That the question can be answered without the law is no reason for a no." +
+          (if what.contains(Joined.onlyIf) then
             // it said no to a law for holding in more cases than its book tells, and yes for the same reason
             " Judge only the case after `only if`: yes if it is, or may be, the case of this question; no if the " +
               "question tells of another case, or what it tells of cannot be in that case. That the law would hold " +
