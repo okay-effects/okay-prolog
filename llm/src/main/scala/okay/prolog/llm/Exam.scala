@@ -287,10 +287,13 @@ object Exam:
         s"before it changes; `${n.stripPrefix("initial_")}` is the one it has after, or where nothing changes it.\n")
     val changes = names.find(_.startsWith("change_in_")).fold("")(n => s"A change, as `$n`, is what there is at the " +
       "end less what there was at first: what is lost, `loses 5 J`, is a change of -5 J.\n")
+    // what is thrown up was read without its last velocity, which the question takes for known
+    val top = if Set("height", "velocity", "initial_velocity").subsetOf(names.toSet) then
+      ", and so has what is thrown up, where it is highest" else ""
     "Read the question: the values it gives and the one it asks for. Do not solve it, and do not add " +
       "values it does not say. It may ask in everyday words: how heavy is a mass, how fast a velocity, how far a " +
       "distance or a displacement, how long a time or a length; `0.5c`, half the speed of light, is a velocity; what " +
-      "stops or is at rest has then a velocity of 0 m/s. " +
+      s"stops or is at rest has then a velocity of 0 m/s$top. " +
       "`none` is for what is not among the names.\n" +
       begins.mkString + changes +
       s"The names: ${names.mkString(", ")}\n" +
