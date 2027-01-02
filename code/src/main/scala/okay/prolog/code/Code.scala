@@ -38,7 +38,8 @@ object Code:
 
   /** the predicates declared, and the questions asked of every checkout */
   val prelude: Rules = Rules.parse(
-    (relations.keys.toVector.map(_.toString).sorted ++ Vector("changed/1", "field/1")).map(k => s":- effect($k, exact).\n").mkString + """
+    (relations.keys.toVector.map(_.toString).sorted ++ Vector("changed/1", "field/1"))
+      .map(k => s":- effect($k, exact).\n").mkString + """
     :- effect(about/2, said).
     touched(S) :- changed(F), defined_in(S, F).
     tested(S) :- once(tests_for(S, _)).

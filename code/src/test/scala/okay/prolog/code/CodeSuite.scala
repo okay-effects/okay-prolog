@@ -11,8 +11,8 @@ class CodeSuite extends munit.FunSuite:
   private val sum = "shop/Order#sum."
   private val suite = "shop/ShopSuite#adds()."
   private val facts: Map[String, Vector[Vector[String]]] = Map(
-    "defined_in" -> Vector(Vector(total, main), Vector(price, main), Vector(print_, main), Vector(sum, "src/main/Order.scala"),
-      Vector(suite, test)),
+    "defined_in" -> Vector(Vector(total, main), Vector(price, main), Vector(print_, main),
+      Vector(sum, "src/main/Order.scala"), Vector(suite, test)),
     "kind" -> Vector(total, price, print_, sum, suite).map(Vector(_, "method")),
     "test" -> Vector(Vector(suite)),
     "overrides" -> Vector.empty,
@@ -38,7 +38,8 @@ class CodeSuite extends munit.FunSuite:
       .map(_.map(m => Map("X" -> m("X"))).distinct)
 
   private def ask(goal: String, more: String = "", edited: Vector[String] = Vector.empty,
-      sources: Vector[String] = Vector(main, test, "src/main/Order.scala"), model: String => String = _ => "?"): Answers =
+      sources: Vector[String] = Vector(main, test, "src/main/Order.scala"),
+      model: String => String = _ => "?"): Answers =
     val rules = Code.prelude ++ Rules.parse(more).fold(fail(_), identity)
     val p = Code.ask[Llm + Code](rules, Parse.term(goal).fold(fail(_), identity))(Code.reader[Llm + Code])
     val q = handle(p, Handler.tail[Code, Llm, Answers, Answers](pure)([X] => (op: Code[X]) => op match
