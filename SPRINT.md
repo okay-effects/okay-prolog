@@ -55,7 +55,8 @@
       run and not in another (a horn's 443 Hz, heat of 21000 J); a law refused since the question can be answered without it
       (three half lives: "only halving is needed"), and a condition asked twice in one question with two replies.
 - [x] P9l "After five half lives" put under `half_life` itself is the time, if that is the one other thing so measured
-      (2027-01-02): 12 of 12 with the reading spoiled on purpose, and "how many seconds is that" still has no answer.
+      (2027-01-02): with the reading spoiled on purpose 10 of 12 right, the two left refused by a condition (P9g), and
+      "how many seconds is that" still has no answer.
 - [x] P9k The asked name taken for one near it, `probability_of_finding` for `probability_of_passing` (2027-01-02): if
       nothing is found, it is chosen again among those near, each told with what it goes with. 8 of 8 on readings spoiled
       on purpose. And less than nothing is no height under another name (7.2 m and -7.2 m). The whole set: physics 240 of
